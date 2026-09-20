@@ -64,6 +64,12 @@ public class AssetExportController {
 
         service.requireReadableVersion(a, v, current);
         List<AssetFile> attachments = files.findByAssetVersionIdOrderByRelativePath(v.getId());
+        // 在发送 ZIP 响应头之前发现 NAS 失联或文件缺失，避免返回缺附件的“成功”下载。
+        for (AssetFile attachment : attachments) {
+            if (attachment.getStorageKey() == null || !storage.exists(attachment.getStorageKey())) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "附件内容缺失，无法完整导出");
+            }
+        }
         String zipName = a.getSlug() + "-v" + v.getVersionNo() + ".zip";
 
         boolean skill = a.getType() == Asset.Type.SKILL;
@@ -85,9 +91,6 @@ public class AssetExportController {
                 zip.closeEntry();
 
                 for (AssetFile f : attachments) {
-                    if (f.getStorageKey() == null || !storage.exists(f.getStorageKey())) {
-                        continue;
-                    }
                     zip.putNextEntry(new ZipEntry(filePrefix + f.getRelativePath()));
                     try (InputStream in = storage.open(f.getStorageKey())) {
                         in.transferTo(zip);

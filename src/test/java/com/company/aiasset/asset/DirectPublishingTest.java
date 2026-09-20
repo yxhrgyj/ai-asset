@@ -3,6 +3,7 @@ package com.company.aiasset.asset;
 import com.company.aiasset.security.CurrentUser;
 import com.company.aiasset.user.User;
 import com.company.aiasset.user.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -42,6 +43,12 @@ class DirectPublishingTest {
     @Autowired UserRepository users;
     @Autowired DataSource dataSource;
     @Autowired JdbcTemplate jdbc;
+
+    @BeforeEach
+    void isolateStorageFromRuntimeNasConfiguration() {
+        // 当前测试事务会回滚，确保上传始终使用上面的临时目录。
+        jdbc.update("DELETE FROM attachment_storage_settings");
+    }
 
     @Test
     void ownerPublishesAttachmentsWithoutBodyAndNewDraftKeepsThem() throws Exception {

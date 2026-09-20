@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount } from 'vue'
-import { LayoutDashboard, Library, FolderKanban, Users, UserRoundCog, PanelLeftOpen, PanelLeftClose, ExternalLink } from '@lucide/vue'
+import { LayoutDashboard, Library, FolderKanban, Users, UserRoundCog, HardDrive, PanelLeftOpen, PanelLeftClose, ExternalLink } from '@lucide/vue'
 import { RouterLink, RouterView, useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
@@ -90,7 +90,10 @@ const navItems = computed(() => [
   { to: '/admin/assets', label: '资产库', icon: Library },
   { to: '/admin/projects', label: '项目管理', icon: FolderKanban },
   { to: '/admin/teams', label: '团队管理', icon: Users },
-  ...(auth.isAdmin() ? [{ to: '/admin/users', label: '用户管理', icon: UserRoundCog }] : [])
+  ...(auth.isAdmin() ? [
+    { to: '/admin/users', label: '用户管理', icon: UserRoundCog },
+    { to: '/admin/storage', label: '附件存储', icon: HardDrive }
+  ] : [])
 ])
 
 async function handleLogout() {

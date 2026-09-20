@@ -159,7 +159,7 @@ public class AssetFileController {
         try (ZipOutputStream zos = new ZipOutputStream(baos)) {
             for (AssetFile file : fileList) {
                 if (file.getStorageKey() == null || !storage.exists(file.getStorageKey())) {
-                    continue; // 跳过缺失文件
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "附件内容缺失，无法完整打包");
                 }
 
                 ZipEntry entry = new ZipEntry(file.getRelativePath());

@@ -77,6 +77,8 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
     @Query(value = """
             SELECT * FROM assets a
             WHERE a.archived = :archived
+              AND (:allAssets OR a.owner_user_id = :ownedAssets OR (:publishedAssets AND EXISTS (
+                    SELECT 1 FROM asset_versions v WHERE v.asset_id = a.id AND v.status = 'PUBLISHED')))
               AND (:type     IS NULL OR a.type = :type)
               AND (:scope    IS NULL OR a.scope = :scope)
               AND (:tag      IS NULL OR :tag = ANY(a.tags))
@@ -99,6 +101,8 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
             countQuery = """
             SELECT count(*) FROM assets a
             WHERE a.archived = :archived
+              AND (:allAssets OR a.owner_user_id = :ownedAssets OR (:publishedAssets AND EXISTS (
+                    SELECT 1 FROM asset_versions v WHERE v.asset_id = a.id AND v.status = 'PUBLISHED')))
               AND (:type     IS NULL OR a.type = :type)
               AND (:scope    IS NULL OR a.scope = :scope)
               AND (:tag      IS NULL OR :tag = ANY(a.tags))
@@ -116,6 +120,9 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
                        @Param("scope") String scope,
                        @Param("tag") String tag,
                        @Param("archived") Boolean archived,
+                       @Param("allAssets") boolean allAssets,
+                       @Param("ownedAssets") UUID ownedAssets,
+                       @Param("publishedAssets") boolean publishedAssets,
                        Pageable pageable);
 
     /** 公开门户只查询有已发布版本且未归档的资产，过滤发生在分页之前。 */

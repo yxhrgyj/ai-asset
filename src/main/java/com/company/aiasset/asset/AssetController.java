@@ -1,6 +1,7 @@
 package com.company.aiasset.asset;
 
 import com.company.aiasset.security.CurrentUser;
+import com.company.aiasset.user.User;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -49,10 +50,13 @@ public class AssetController {
         String query = blankToNull(q);
         String label = blankToNull(tag);
         Page<Asset> found;
-        if (current.apiToken()) {
-            found = archived ? Page.empty(paging) : assets.searchPublished(query, typeName, scopeName, label, paging);
+        if (current.apiToken() && archived) {
+            found = Page.empty(paging);
         } else {
-            found = assets.search(query, typeName, scopeName, label, archived, paging);
+            boolean allAssets = !current.apiToken() || (current.canAuthor() && current.hasRole(User.Role.ADMIN));
+            UUID ownedAssets = current.apiToken() && current.canAuthor() ? current.user().getId() : null;
+            found = assets.search(query, typeName, scopeName, label, archived, allAssets, ownedAssets,
+                    current.canReadPublishedAssets(), paging);
         }
 
         return Map.of(

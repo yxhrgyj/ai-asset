@@ -2,13 +2,15 @@ package com.company.aiasset.security;
 
 import com.company.aiasset.user.User;
 
+import java.util.Set;
+
 /**
  * 控制器方法参数，由 CurrentUserResolver 注入。
  * 用类型而非 @AuthenticationPrincipal 是为了让签名自解释。
  */
-public record CurrentUser(User user, boolean apiToken) {
+public record CurrentUser(User user, boolean apiToken, Set<String> scopes) {
     public CurrentUser(User user) {
-        this(user, false);
+        this(user, false, Set.of());
     }
 
     public boolean hasRole(User.Role role) {
@@ -16,6 +18,15 @@ public record CurrentUser(User user, boolean apiToken) {
     }
 
     public boolean canAuthor() {
-        return user.getRole() != User.Role.USER;
+        if (!apiToken) return user.getRole() != User.Role.USER;
+        return scopes.contains(ApiTokenService.ASSETS_PUBLISH) && roleCanPublish(user);
+    }
+
+    public boolean canReadPublishedAssets() {
+        return !apiToken || scopes.contains(ApiTokenService.ASSETS_READ);
+    }
+
+    static boolean roleCanPublish(User user) {
+        return user.getRole() == User.Role.AUTHOR || user.getRole() == User.Role.ADMIN;
     }
 }

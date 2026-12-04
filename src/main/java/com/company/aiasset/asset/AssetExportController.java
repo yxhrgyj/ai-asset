@@ -35,6 +35,9 @@ public class AssetExportController {
                 .findFirst().orElseThrow(() -> versionNo == null
                         ? new ResponseStatusException(HttpStatus.CONFLICT, "尚无已发布版本可导出")
                         : new ResponseStatusException(HttpStatus.NOT_FOUND, "版本不存在"));
+        if (current.apiToken() && version.getStatus() != AssetVersion.Status.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "没有可导出的已发布版本");
+        }
         assets.requireReadableVersion(asset, version, current);
         return compiler.asset(asset, version, layout, target, current, HttpMethod.GET.matches(request.getMethod()));
     }

@@ -96,7 +96,9 @@ class ApiTokenTest extends PlatformApiTest {
         bearer(get("/api/assets/{id}/rule-items?versionNo=2", asset), read).andExpect(status().isNotFound());
         bearer(get("/api/assets/{id}/export?versionNo=2", asset), read).andExpect(status().isNotFound());
         bearer(get("/api/assets").param("tag", tag), read).andExpect(jsonPath("$.total").value(1));
-        bearer(get("/api/assets/{id}", asset), publishAsOwner).andExpect(status().isForbidden());
+        bearer(get("/api/assets/{id}", asset), publishAsOwner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion.versionNo").value(2))
+                .andExpect(jsonPath("$.canEdit").value(true));
         bearer(get("/api/projects/{id}/manifest", project), read).andExpect(status().isForbidden());
         bearer(get("/api/projects/{id}/manifest", project), projectRead).andExpect(status().isOk());
         bearer(get("/api/projects/{id}/manifest", project), external).andExpect(status().isForbidden());
@@ -107,6 +109,64 @@ class ApiTokenTest extends PlatformApiTest {
         bearer(get("/api/assets/{id}", asset), read).andExpect(status().isNotFound());
         bearer(get("/api/assets").param("archived", "true").param("tag", tag), read)
                 .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
+    void publishingTokensCanDiscoverAndEditOwnedDraftsWithoutExposingOtherDrafts() throws Exception {
+        User owner = user(User.Role.AUTHOR);
+        User other = user(User.Role.AUTHOR);
+        User admin = user(User.Role.ADMIN);
+        String tag = "pat-draft-" + UUID.randomUUID();
+        String mine = createAsset(owner, "SKILL", tag + "-mine", "PROJECT", null, List.of(tag));
+        String theirs = createAsset(other, "SKILL", tag + "-theirs", "PROJECT", null, List.of(tag));
+        String published = createAsset(other, "SKILL", tag + "-live", "PROJECT", null, List.of(tag));
+        saveBody(published, "Published body", other);
+        publish(published, other);
+        newDraft(published, other);
+        saveBody(published, "Private revision", other);
+        String archived = createAsset(owner, "SKILL", tag + "-archived", "PROJECT", null, List.of(tag));
+        session(post("/api/assets/{id}/archive", archived), owner).andExpect(status().isNoContent());
+
+        saveBody(mine, "Owned draft", owner);
+        UUID myVersion = jdbc.queryForObject("SELECT id FROM asset_versions WHERE asset_id = ?",
+                UUID.class, UUID.fromString(mine));
+        jdbc.update("""
+                INSERT INTO asset_files (asset_version_id, relative_path, mime_type, size_bytes, content_hash, text_content)
+                VALUES (?, 'note.txt', 'text/plain', 4, ?, 'note')
+                """, myVersion, AssetService.sha256("note"));
+        String publishing = token(owner, "assets:publish");
+        String ownerBoth = token(owner, "assets:read", "assets:publish");
+        String readonly = token(owner, "assets:read");
+        String adminPublishing = token(admin, "assets:publish");
+
+        bearer(get("/api/assets").param("tag", tag), publishing).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].id").value(mine));
+        bearer(get("/api/assets").param("tag", tag), ownerBoth).andExpect(jsonPath("$.total").value(2));
+        bearer(get("/api/assets").param("tag", tag), readonly).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(published));
+        bearer(get("/api/assets").param("tag", tag), adminPublishing).andExpect(jsonPath("$.total").value(3));
+
+        bearer(get("/api/assets/{id}", mine), publishing).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion.status").value("DRAFT"))
+                .andExpect(jsonPath("$.body").value("Owned draft"))
+                .andExpect(jsonPath("$.files[0].relativePath").value("note.txt"));
+        bearer(get("/api/assets/{id}", mine), readonly).andExpect(status().isNotFound());
+        bearer(get("/api/assets/{id}", theirs), ownerBoth).andExpect(status().isNotFound());
+        bearer(get("/api/assets/{id}", published), publishing).andExpect(status().isNotFound());
+        bearer(get("/api/assets/{id}", published), ownerBoth).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.body").value("Published body"));
+        bearer(get("/api/assets/{id}", archived), publishing).andExpect(status().isNotFound());
+        bearer(get("/api/assets/{id}", theirs), adminPublishing).andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion.status").value("DRAFT"));
+
+        var update = Map.of("name", "Updated metadata", "summary", "Description supplied by CLI");
+        bearer(patch("/api/assets/{id}", mine), readonly, update).andExpect(status().isForbidden());
+        bearer(patch("/api/assets/{id}", theirs), publishing, update).andExpect(status().isForbidden());
+        bearer(patch("/api/assets/{id}", mine), publishing, update).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Updated metadata"))
+                .andExpect(jsonPath("$.summary").value("Description supplied by CLI"));
+        bearer(patch("/api/assets/{id}", theirs), adminPublishing, update).andExpect(status().isOk());
     }
 
     @Test
@@ -180,8 +240,8 @@ class ApiTokenTest extends PlatformApiTest {
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized());
     }
 
-    private String token(User owner, String scope) throws Exception {
-        return body(session(post("/api/tokens"), owner, Map.of("name", scope, "scopes", List.of(scope)))
+    private String token(User owner, String... scopes) throws Exception {
+        return body(session(post("/api/tokens"), owner, Map.of("name", String.join(", ", scopes), "scopes", List.of(scopes)))
                 .andExpect(status().isCreated()).andReturn()).get("plainTextToken").asText();
     }
 

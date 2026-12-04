@@ -97,7 +97,7 @@ public class AssetExportCompiler {
             Asset asset = binding.getAsset();
             AssetVersion version = binding.getVersion();
             String path = compileAsset(archive, target, asset, version, servers);
-            lockedAssets.put(asset.getSlug(), new LockedAsset(asset.getId(), version.getVersionNo(),
+            lockedAssets.put(asset.getSlug(), new LockedAsset(asset.getId(), asset.getType(), version.getVersionNo(),
                     version.getContentHash(), path));
             consumed.add(version);
             hasMcp |= asset.getType() == Asset.Type.MCP_CONFIG;
@@ -259,5 +259,5 @@ public class AssetExportCompiler {
                               Instant syncedAt, LockedRules mergedRules, Map<String, LockedAsset> assets) {}
     private record LockedRules(String file, String hash,
                                @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<String, String> files) {}
-    private record LockedAsset(UUID assetId, int versionNo, String contentHash, String installedPath) {}
+    private record LockedAsset(UUID assetId, Asset.Type type, int versionNo, String contentHash, String installedPath) {}
 }

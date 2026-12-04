@@ -60,7 +60,7 @@ public class AssetFileController {
                                                     @RequestPart("file") MultipartFile file,
                                                     @RequestParam(value = "path", required = false) String path,
                                                     CurrentUser current) throws IOException {
-        Asset a = service.mustFind(assetId);
+        Asset a = service.findForUpdate(assetId);
         service.requireOwnerOrAdmin(a, current);
 
         String name = policy.validate(file, path);
@@ -191,7 +191,7 @@ public class AssetFileController {
     public ResponseEntity<Void> delete(@PathVariable UUID assetId,
                                        @PathVariable UUID fileId,
                                        CurrentUser current) {
-        Asset a = service.mustFind(assetId);
+        Asset a = service.findForUpdate(assetId);
         service.requireOwnerOrAdmin(a, current);
 
         AssetFile f = files.findById(fileId)

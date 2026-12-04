@@ -11,6 +11,8 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
+import java.util.stream.Collectors;
+
 @Component
 public class CurrentUserResolver implements HandlerMethodArgumentResolver {
 
@@ -31,6 +33,10 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
             // 走到这里说明某个端点漏配了鉴权规则——按未授权处理而非返回 null。
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        return new CurrentUser(user, ApiTokenAuthFilter.isApiToken(auth));
+        if (!ApiTokenAuthFilter.isApiToken(auth)) return new CurrentUser(user);
+        var scopes = auth.getAuthorities().stream().map(authority -> authority.getAuthority())
+                .filter(value -> value.startsWith("SCOPE_")).map(value -> value.substring("SCOPE_".length()))
+                .collect(Collectors.toUnmodifiableSet());
+        return new CurrentUser(user, true, scopes);
     }
 }

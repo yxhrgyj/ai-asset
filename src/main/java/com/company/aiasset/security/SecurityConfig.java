@@ -17,14 +17,15 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import com.company.aiasset.user.User;
 import com.company.aiasset.user.UserRepository;
 
 import static com.company.aiasset.security.ApiTokenService.*;
 
 @Configuration
 public class SecurityConfig {
-    private static final String[] ASSET_READ_ROUTES = {
-            "/api/assets", "/api/assets/{id}", "/api/assets/{id}/rule-items", "/api/assets/{id}/export",
+    private static final String[] ASSET_DETAIL_ROUTES = {
+            "/api/assets", "/api/assets/{id}", "/api/assets/{id}/rule-items",
             "/api/assets/{id}/files/{fileId}"
     };
     private static final String[] PROJECT_READ_ROUTES = {
@@ -55,6 +56,7 @@ public class SecurityConfig {
         var sessionOnly = sessionOrScope(null);
         var assetRead = sessionOrScope(ASSETS_READ);
         var assetPublish = sessionOrScope(ASSETS_PUBLISH);
+        var assetDetail = AuthorizationManagers.anyOf(assetRead, assetPublish);
         var projectRead = sessionOrScope(PROJECTS_READ);
         http
             // 必须在鉴权判定之前把会话还原成 Authentication，否则 authenticated() 恒为 false。
@@ -77,11 +79,14 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/test-data/**", "/api/admin/**").access(
                         AuthorizationManagers.allOf(sessionOnly, AuthorityAuthorizationManager.hasRole("ADMIN")))
-                .requestMatchers(HttpMethod.GET, ASSET_READ_ROUTES).access(assetRead)
-                .requestMatchers(HttpMethod.HEAD, ASSET_READ_ROUTES).access(assetRead)
+                .requestMatchers(HttpMethod.GET, ASSET_DETAIL_ROUTES).access(assetDetail)
+                .requestMatchers(HttpMethod.HEAD, ASSET_DETAIL_ROUTES).access(assetDetail)
+                .requestMatchers(HttpMethod.GET, "/api/assets/{id}/export").access(assetRead)
+                .requestMatchers(HttpMethod.HEAD, "/api/assets/{id}/export").access(assetRead)
                 .requestMatchers(HttpMethod.POST, "/api/assets", "/api/assets/{id}/versions",
                         "/api/assets/{id}/publish", "/api/assets/{id}/files",
                         "/api/assets/{id}/draft/parse-rules").access(assetPublish)
+                .requestMatchers(HttpMethod.PATCH, "/api/assets/{id}").access(assetPublish)
                 .requestMatchers(HttpMethod.PUT, "/api/assets/{id}/draft",
                         "/api/assets/{id}/draft/rule-items").access(assetPublish)
                 .requestMatchers(HttpMethod.DELETE, "/api/assets/{id}/files/{fileId}").access(assetPublish)
@@ -112,8 +117,7 @@ public class SecurityConfig {
             boolean authorized = scope != null && authorities.stream()
                     .anyMatch(authority -> authority.getAuthority().equals("SCOPE_" + scope));
             if (authorized && ASSETS_PUBLISH.equals(scope)) {
-                authorized = authorities.stream().anyMatch(authority ->
-                        authority.getAuthority().equals("ROLE_AUTHOR") || authority.getAuthority().equals("ROLE_ADMIN"));
+                authorized = auth.getPrincipal() instanceof User user && CurrentUser.roleCanPublish(user);
             }
             return new AuthorizationDecision(authorized);
         };

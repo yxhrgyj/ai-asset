@@ -136,7 +136,7 @@ public class AssetService {
     /** 编辑草稿正文。已发布版本改不动（数据库触发器会拒绝），所以先查状态给出可读的错误。 */
     @Transactional
     public AssetVersion saveDraft(UUID assetId, String body, String changelog, CurrentUser current) {
-        Asset a = mustFind(assetId);
+        Asset a = findForUpdate(assetId);
         requireOwnerOrAdmin(a, current);
 
         AssetVersion v = versions.findOpenVersion(assetId)
@@ -294,14 +294,15 @@ public class AssetService {
     record DisplayVersions(AssetVersion shown, List<AssetVersion> visible, boolean canEdit) {}
 
     DisplayVersions displayVersions(Asset asset, Integer versionNo, CurrentUser current) {
-        boolean canEdit = !current.apiToken() && current.canAuthor() && (asset.getOwnerUserId().equals(current.user().getId())
-                || current.hasRole(User.Role.ADMIN));
+        boolean canEdit = canEdit(asset, current);
         if (!canEdit && asset.isArchived()) {
             if (current.apiToken()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "资产不存在");
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "资产已归档");
         }
         List<AssetVersion> visible = versionsOf(asset.getId());
-        if (!canEdit) {
+        if (current.apiToken()) {
+            visible = visible.stream().filter(v -> canReadPatVersion(v, current, canEdit)).toList();
+        } else if (!canEdit) {
             visible = visible.stream().filter(v -> v.getStatus() == AssetVersion.Status.PUBLISHED).toList();
         }
         AssetVersion latest = visible.isEmpty() ? null : visible.getFirst();
@@ -319,12 +320,26 @@ public class AssetService {
         if (!version.getAssetId().equals(asset.getId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "版本不存在");
         }
+        if (current.apiToken()) {
+            if (!asset.isArchived() && canReadPatVersion(version, current, canEdit(asset, current))) return;
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "没有可读取的版本");
+        }
         if (asset.isArchived() || version.getStatus() != AssetVersion.Status.PUBLISHED) {
-            if (current.apiToken()) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "没有可读取的已发布版本");
-            }
             requireOwnerOrAdmin(asset, current);
         }
+    }
+
+    private boolean canEdit(Asset asset, CurrentUser current) {
+        return current.canAuthor() && (!current.apiToken() || !asset.isArchived())
+                && (asset.getOwnerUserId().equals(current.user().getId()) || current.hasRole(User.Role.ADMIN));
+    }
+
+    private static boolean canReadPatVersion(AssetVersion version, CurrentUser current, boolean canEdit) {
+        return switch (version.getStatus()) {
+            case PUBLISHED -> canEdit || current.canReadPublishedAssets();
+            case DRAFT -> canEdit;
+            default -> false;
+        };
     }
 
     void requireOwnerOrAdmin(Asset a, CurrentUser current) {

@@ -844,7 +844,8 @@ const getTypeIcon = (type: AssetType) => {
   const icons: Record<AssetType, string> = {
     RULE: '📋',
     SKILL: '🎯',
-    DOCUMENT: '📄'
+    DOCUMENT: '📄',
+    MCP_CONFIG: '⚙️'
   }
   return icons[type]
 }
@@ -853,7 +854,8 @@ const getTypeLabel = (type: AssetType) => {
   const labels: Record<AssetType, string> = {
     RULE: '编码规则',
     SKILL: '技能包',
-    DOCUMENT: '规范文档'
+    DOCUMENT: '规范文档',
+    MCP_CONFIG: 'MCP 配置'
   }
   return labels[type]
 }

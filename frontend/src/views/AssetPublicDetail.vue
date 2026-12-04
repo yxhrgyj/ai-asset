@@ -221,7 +221,7 @@ async function copyAdd() {
 }
 
 function typeLabel(type: AssetSummary['type']) {
-  return type === 'RULE' ? '编码规则' : type === 'SKILL' ? '技能包' : String(type) === 'MCP_CONFIG' ? 'MCP 配置' : '规范文档'
+  return type === 'RULE' ? '编码规则' : type === 'SKILL' ? '技能包' : type === 'MCP_CONFIG' ? 'MCP 配置' : '规范文档'
 }
 
 function scopeLabel(scope: AssetSummary['scope']) {

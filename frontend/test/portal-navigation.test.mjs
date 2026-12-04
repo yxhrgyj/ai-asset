@@ -6,6 +6,7 @@ test('portal filters preserve valid URL state', () => {
   assert.deepEqual(normalizePortalFilters({ q: '  API  ', type: 'RULE', scope: 'PROJECT', page: '2' }), {
     q: 'API', type: 'RULE', scope: 'PROJECT', page: 2
   })
+  assert.equal(normalizePortalFilters({ type: 'MCP_CONFIG' }).type, 'MCP_CONFIG')
 })
 
 test('portal filters reject malformed and repeated query values', () => {

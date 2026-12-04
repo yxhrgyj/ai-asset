@@ -28,7 +28,7 @@ import type { AssetSummary } from '../types/portal'
 
 const props = withDefaults(defineProps<{ asset: AssetSummary; headingTag?: 'h2' | 'h3' }>(), { headingTag: 'h3' })
 const scopeLabel = computed(() => ({ ORGANIZATION: '组织级', TECH_STACK: '技术栈', PROJECT: '项目级' })[props.asset.scope])
-const typeLabel = computed(() => ({ RULE: '规则', SKILL: '技能', DOCUMENT: '文档' })[props.asset.type])
+const typeLabel = computed(() => ({ RULE: '规则', SKILL: '技能', DOCUMENT: '文档', MCP_CONFIG: 'MCP 配置' })[props.asset.type])
 const assetIcon = computed(() => props.asset.type === 'SKILL' ? Package : props.asset.scope === 'TECH_STACK' ? CodeXml : FileText)
 const iconTone = computed(() => {
   if (props.asset.scope === 'PROJECT') return 'violet'

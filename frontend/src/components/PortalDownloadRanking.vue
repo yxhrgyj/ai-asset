@@ -33,7 +33,7 @@ import { portalApi } from '../api/portal'
 import type { AssetSummary, PortalAssetType } from '../types/portal'
 
 const props = defineProps<{ type?: PortalAssetType }>()
-const typeLabels = { RULE: '规则', SKILL: '技能', DOCUMENT: '文档' }
+const typeLabels = { RULE: '规则', SKILL: '技能', DOCUMENT: '文档', MCP_CONFIG: 'MCP 配置' }
 const items = ref<AssetSummary[]>([])
 const loading = ref(true)
 const error = ref('')

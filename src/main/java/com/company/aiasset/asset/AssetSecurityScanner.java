@@ -23,9 +23,18 @@ import java.util.regex.Pattern;
 @Service
 public class AssetSecurityScanner {
     private static final Pattern PRIVATE_KEY = Pattern.compile("-----BEGIN (?:(?:RSA|EC|OPENSSH|DSA|ENCRYPTED) )?PRIVATE KEY-----");
-    private static final Pattern CREDENTIAL = Pattern.compile("(?i)(?:\\b(?:api[_-]?key|password|secret|token)\\s*[:=]\\s*[\"']?|\\bbearer\\s+)([a-z0-9_./+@=%-]{4,})");
-    private static final Pattern AWS = Pattern.compile("\\bAKIA[A-Z0-9]{16}\\b");
-    private static final Pattern JWT = Pattern.compile("\\beyJ[\\w-]{3,}\\.[\\w-]+\\.[\\w-]+\\b");
+    private static final Pattern CREDENTIAL = Pattern.compile(
+            "(?i)(?:\\b(?:api[_-]?key|password|secret|token)[\"']?\\s*[:=]\\s*[\"']?|\\bbearer\\s+)([a-z0-9_./+@=%!-]+)");
+    private static final Pattern KNOWN_CREDENTIAL = Pattern.compile(
+            "(?<![\\w.<{%-])(?:AKIA[A-Z0-9]{16}|eyJ[\\w-]{3,}\\.[\\w-]+\\.[\\w-]+|sk-[\\w-]{16,}|aia_[\\w-]{43})(?![\\w>}-])");
+    private static final Pattern REFERENCE_OR_PLACEHOLDER = Pattern.compile(
+            "(?i)(?:process\\.env(?:\\..*)?|os\\.(?:environ|getenv)(?:\\..*)?|system\\.getenv|"
+                    + ".*replace[_-]?me.*|your[_-].*|example.*|x+|placeholder.*|test.*|dummy.*|"
+                    + "changeme|redacted|none|null|string|number|boolean|text|uuid)");
+    private static final Pattern LOWERCASE = Pattern.compile("[a-z]");
+    private static final Pattern UPPERCASE = Pattern.compile("[A-Z]");
+    private static final Pattern DIGIT = Pattern.compile("[0-9]");
+    private static final Pattern SYMBOL = Pattern.compile("[^A-Za-z0-9]");
     private static final Pattern DANGEROUS = Pattern.compile("(?i)(?:\\b(?:curl|wget)\\b[^|]*\\|\\s*(?:sudo\\s+)?(?:ba|z|da)?sh\\b|\\brm\\s+-[rfRF]+\\s+/\\*?(?:\\s|$)|/dev/tcp/)");
     private static final Pattern URL = Pattern.compile("(?i)https?://[^\\s<>\"'\\x60)]+");
     private static final Pattern PUBLIC_IP = Pattern.compile("(?<![\\w.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\w.])");
@@ -143,7 +152,7 @@ public class AssetSecurityScanner {
         for (String value : (Iterable<String>) body.lines()::iterator) {
             line++;
             if (PRIVATE_KEY.matcher(value).find()) add(findings, "BLOCK", "private-key", path, line, "包含私钥标记");
-            if (AWS.matcher(value).find() || JWT.matcher(value).find() || containsCredential(value)) {
+            if (containsCredential(value)) {
                 add(findings, "BLOCK", "credential", path, line, "疑似硬编码凭据，请改用环境变量");
             }
             if (DANGEROUS.matcher(value).find()) add(findings, "BLOCK", "unsafe-command", path, line, "包含高危命令模式");
@@ -178,10 +187,19 @@ public class AssetSecurityScanner {
     }
 
     private static boolean containsCredential(String value) {
+        var known = KNOWN_CREDENTIAL.matcher(value);
+        while (known.find()) {
+            if (!REFERENCE_OR_PLACEHOLDER.matcher(known.group()).matches()) return true;
+        }
         var matches = CREDENTIAL.matcher(value);
         while (matches.find()) {
-            String secret = matches.group(1).toLowerCase(Locale.ROOT);
-            if (!secret.matches("(?:your[_-].*|example.*|x+|placeholder.*|test.*|dummy.*|changeme|redacted|none|null)")) return true;
+            String candidate = matches.group(1);
+            if (candidate.length() < 16 || REFERENCE_OR_PLACEHOLDER.matcher(candidate).matches()) continue;
+            int characterClasses = 0;
+            for (Pattern characterClass : List.of(LOWERCASE, UPPERCASE, DIGIT, SYMBOL)) {
+                if (characterClass.matcher(candidate).find()) characterClasses++;
+            }
+            if (characterClasses >= 3) return true;
         }
         return false;
     }

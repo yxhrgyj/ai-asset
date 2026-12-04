@@ -20,6 +20,39 @@ class AssetReviewIntegrationTest extends PlatformApiTest {
     private EntityManager entityManager;
 
     @Test
+    void credentialScanAllowsReferencesAndBlocksTokenFormatsAndComplexLiterals() throws Exception {
+        User owner = user(User.Role.AUTHOR);
+        String id = asset(owner, "MCP_CONFIG");
+        saveBody(id, """
+                api_key=process.env.ASSET_TOKEN_2026
+                secret: process.env["ASSET_TOKEN_2026"]
+                token = os.environ.get("ASSET_TOKEN_2026")
+                password = System.getenv("ASSET_TOKEN_2026")
+                token = "${ASSET_TOKEN_2026}"
+                token = "prefix_REPLACE_ME_2026"
+                api_key = "<INSERT_YOUR_API_KEY_2026>"
+                password: string
+                password: number
+                password: boolean
+                secret: text
+                token: uuid
+                password=Simple9
+                password=long_regular_lowercase_words
+                """, owner);
+        session(post("/api/assets/{id}/draft/scan", id), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.findings").isEmpty());
+
+        saveBody(id, String.join("\n",
+                "AKIA" + "0".repeat(16),
+                "eyJ" + "aaaa.bbbb.cccc",
+                "sk-" + "a".repeat(20),
+                "aia_" + "a".repeat(43),
+                "{\"api_key\": \"Ab4v-29m_R8s9Qkp\"}"), owner);
+        session(post("/api/assets/{id}/publish", id), owner).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.findings.length()").value(5));
+    }
+
+    @Test
     void blockedPublishKeepsDraftAndWritesAuditThenWarnAllowsRelease() throws Exception {
         User owner = user(User.Role.AUTHOR);
         String id = asset(owner, "DOCUMENT");

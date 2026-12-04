@@ -15,7 +15,7 @@
       <section class="portal-stat-grid">
         <div class="portal-stat-card"><span>已发布资产</span><strong>{{ stats.totalAssets }}</strong><small>NON-ARCHIVED / PUBLISHED</small></div>
         <div class="portal-stat-card"><span>累计取用</span><strong>{{ stats.totalDownloads }}</strong><small>RECORDED DOWNLOADS</small></div>
-        <div class="portal-stat-card portal-stat-card-accent"><span>覆盖类型</span><strong>{{ activeTypes }}</strong><small>RULE · SKILL · DOCUMENT</small></div>
+        <div class="portal-stat-card portal-stat-card-accent"><span>覆盖类型</span><strong>{{ activeTypes }}</strong><small>规则 · 技能 · 文档 · MCP 配置</small></div>
       </section>
       <section class="portal-chart-grid">
         <article class="portal-chart-panel"><div class="portal-chart-heading"><span class="portal-side-label">TYPE MIX</span><strong>资产类型</strong></div><div ref="typeChartEl" class="portal-chart" aria-label="资产类型分布图"></div></article>
@@ -44,7 +44,7 @@ const typeChartEl = ref<HTMLElement | null>(null)
 const scopeChartEl = ref<HTMLElement | null>(null)
 let typeChart: EChartsType | null = null
 let scopeChart: EChartsType | null = null
-const activeTypes = computed(() => stats.value ? [stats.value.typeBreakdown.rule, stats.value.typeBreakdown.skill, stats.value.typeBreakdown.document].filter(value => value > 0).length : 0)
+const activeTypes = computed(() => stats.value ? Object.values(stats.value.typeBreakdown).filter(value => value > 0).length : 0)
 
 onMounted(() => {
   void loadStats()
@@ -79,8 +79,9 @@ function renderCharts() {
   typeChart.setOption(chartOption([
     { name: '编码规则', value: stats.value.typeBreakdown.rule },
     { name: '技能包', value: stats.value.typeBreakdown.skill },
-    { name: '规范文档', value: stats.value.typeBreakdown.document }
-  ], ['#165DFF', '#00B42A', '#722ED1']))
+    { name: '规范文档', value: stats.value.typeBreakdown.document },
+    { name: 'MCP 配置', value: stats.value.typeBreakdown.mcpConfig }
+  ], ['#165DFF', '#00B42A', '#722ED1', '#F77234']))
   scopeChart.setOption(chartOption([
     { name: '组织级', value: stats.value.scopeBreakdown.organization },
     { name: '技术栈', value: stats.value.scopeBreakdown.techStack },

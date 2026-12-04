@@ -20,6 +20,7 @@ export async function copyText(value: string) {
 }
 
 export function shellArg(value: string) {
+  if (value && !/[^A-Za-z0-9_.:/@-]/u.test(value)) return value
   return "'" + value.replace(/'/g, "'\\''") + "'"
 }
 

@@ -22,6 +22,7 @@
           <option value="RULE">编码规则</option>
           <option value="SKILL">技能包</option>
           <option value="DOCUMENT">规范文档</option>
+          <option value="MCP_CONFIG">MCP 配置</option>
         </select>
       </label>
       <label class="portal-select-field">

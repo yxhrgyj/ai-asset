@@ -6,7 +6,7 @@ export function normalizePortalFilters(query: Record<string, unknown>): {
   scope: PortalAssetScope | ''
   page: number
 } {
-  const type = typeof query.type === 'string' && ['RULE', 'SKILL', 'DOCUMENT'].includes(query.type)
+  const type = typeof query.type === 'string' && ['RULE', 'SKILL', 'DOCUMENT', 'MCP_CONFIG'].includes(query.type)
     ? query.type as PortalAssetType : ''
   const scope = typeof query.scope === 'string' && ['ORGANIZATION', 'TECH_STACK', 'PROJECT'].includes(query.scope)
     ? query.scope as PortalAssetScope : ''

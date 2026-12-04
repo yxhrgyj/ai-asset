@@ -36,6 +36,7 @@
             <option value="RULE">编码规则</option>
             <option value="SKILL">技能包</option>
             <option value="DOCUMENT">规范文档</option>
+            <option value="MCP_CONFIG">MCP 配置</option>
           </select>
           <select v-model="filterScope" @change="loadAssets" class="filter-select">
             <option value="">全部范围</option>
@@ -367,7 +368,8 @@ const createFileInput = ref<HTMLInputElement | null>(null)
 const typeOptions = [
   { label: '编码规则', value: 'RULE' },
   { label: '技能包', value: 'SKILL' },
-  { label: '规范文档', value: 'DOCUMENT' }
+  { label: '规范文档', value: 'DOCUMENT' },
+  { label: 'MCP 配置', value: 'MCP_CONFIG' }
 ]
 
 const scopeOptions = [
@@ -547,7 +549,8 @@ const getTypeIcon = (type: AssetType) => {
   const icons: Record<AssetType, string> = {
     RULE: '📋',
     SKILL: '🎯',
-    DOCUMENT: '📄'
+    DOCUMENT: '📄',
+    MCP_CONFIG: '⚙️'
   }
   return icons[type]
 }
@@ -556,7 +559,8 @@ const getTypeLabel = (type: AssetType) => {
   const labels: Record<AssetType, string> = {
     RULE: '编码规则',
     SKILL: '技能包',
-    DOCUMENT: '规范文档'
+    DOCUMENT: '规范文档',
+    MCP_CONFIG: 'MCP 配置'
   }
   return labels[type]
 }

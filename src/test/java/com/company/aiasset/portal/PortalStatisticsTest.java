@@ -40,11 +40,13 @@ class PortalStatisticsTest {
         Asset rule = asset(Asset.Type.RULE, Asset.Scope.ORGANIZATION, 10, false);
         Asset skill = asset(Asset.Type.SKILL, Asset.Scope.TECH_STACK, 5, false);
         Asset document = asset(Asset.Type.DOCUMENT, Asset.Scope.PROJECT, 3, false);
+        Asset mcpConfig = asset(Asset.Type.MCP_CONFIG, Asset.Scope.ORGANIZATION, 2, false);
         Asset draft = asset(Asset.Type.RULE, Asset.Scope.ORGANIZATION, 100, false);
-        when(assets.findByArchivedFalse()).thenReturn(List.of(rule, skill, document, draft));
+        when(assets.findByArchivedFalse()).thenReturn(List.of(rule, skill, document, mcpConfig, draft));
         UUID ruleId = rule.getId();
         UUID skillId = skill.getId();
         UUID documentId = document.getId();
+        UUID mcpConfigId = mcpConfig.getId();
         UUID draftId = draft.getId();
         AssetVersion publishedRule = published(ruleId);
         AssetVersion publishedSkill = published(skillId);
@@ -52,14 +54,15 @@ class PortalStatisticsTest {
         when(versions.findLatestPublished(ruleId)).thenReturn(Optional.of(publishedRule));
         when(versions.findLatestPublished(skillId)).thenReturn(Optional.of(publishedSkill));
         when(versions.findLatestPublished(documentId)).thenReturn(Optional.of(publishedDocument));
+        when(versions.findLatestPublished(mcpConfigId)).thenReturn(Optional.of(published(mcpConfigId)));
         when(versions.findLatestPublished(draftId)).thenReturn(Optional.empty());
 
         PortalDto.Statistics result = controller.statistics();
 
-        assertThat(result.totalAssets()).isEqualTo(3);
-        assertThat(result.totalDownloads()).isEqualTo(18);
-        assertThat(result.typeBreakdown()).isEqualTo(new PortalDto.TypeBreakdown(1, 1, 1));
-        assertThat(result.scopeBreakdown()).isEqualTo(new PortalDto.ScopeBreakdown(1, 1, 1));
+        assertThat(result.totalAssets()).isEqualTo(4);
+        assertThat(result.totalDownloads()).isEqualTo(20);
+        assertThat(result.typeBreakdown()).isEqualTo(new PortalDto.TypeBreakdown(1, 1, 1, 1));
+        assertThat(result.scopeBreakdown()).isEqualTo(new PortalDto.ScopeBreakdown(2, 1, 1));
     }
 
     private static Asset asset(Asset.Type type, Asset.Scope scope, int downloads, boolean archived) {

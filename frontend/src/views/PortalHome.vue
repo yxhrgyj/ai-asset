@@ -60,7 +60,7 @@ const router = useRouter()
 const route = useRoute()
 const categories: Array<{ value: PortalAssetType | ''; label: string }> = [
   { value: '', label: '全部' }, { value: 'RULE', label: '规则' },
-  { value: 'SKILL', label: '技能' }, { value: 'DOCUMENT', label: '文档' }
+  { value: 'SKILL', label: '技能' }, { value: 'DOCUMENT', label: '文档' }, { value: 'MCP_CONFIG', label: 'MCP 配置' }
 ]
 const selectedType = computed(() => normalizePortalFilters(route.query).type)
 const selectedCategoryLabel = computed(() => categories.find(category => category.value === selectedType.value)?.label)

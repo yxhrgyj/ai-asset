@@ -124,7 +124,8 @@ public class PortalController {
                 new PortalDto.TypeBreakdown(
                         countType(publishedAssets, Asset.Type.RULE),
                         countType(publishedAssets, Asset.Type.SKILL),
-                        countType(publishedAssets, Asset.Type.DOCUMENT)),
+                        countType(publishedAssets, Asset.Type.DOCUMENT),
+                        countType(publishedAssets, Asset.Type.MCP_CONFIG)),
                 new PortalDto.ScopeBreakdown(
                         countScope(publishedAssets, Asset.Scope.ORGANIZATION),
                         countScope(publishedAssets, Asset.Scope.TECH_STACK),

@@ -80,7 +80,7 @@ public final class PortalDto {
             ScopeBreakdown scopeBreakdown
     ) {}
 
-    public record TypeBreakdown(long rule, long skill, long document) {}
+    public record TypeBreakdown(long rule, long skill, long document, long mcpConfig) {}
 
     public record ScopeBreakdown(long organization, long techStack, long project) {}
 }

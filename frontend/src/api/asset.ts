@@ -1,4 +1,4 @@
-export type AssetType = 'RULE' | 'SKILL' | 'DOCUMENT'
+export type AssetType = 'RULE' | 'SKILL' | 'DOCUMENT' | 'MCP_CONFIG'
 export type AssetScope = 'ORGANIZATION' | 'TECH_STACK' | 'PROJECT'
 export type VersionStatus = 'DRAFT' | 'PENDING' | 'REJECTED' | 'PUBLISHED' | 'DEPRECATED' | 'WITHDRAWN'
 

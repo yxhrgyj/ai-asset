@@ -193,7 +193,7 @@ async function loadData() {
 }
 
 const formatNumber = (value: number) => value.toLocaleString('zh-CN')
-const formatType = (type: string) => ({ RULE: '规则', SKILL: '技能', DOCUMENT: '文档' }[type] || type)
+const formatType = (type: string) => ({ RULE: '规则', SKILL: '技能', DOCUMENT: '文档', MCP_CONFIG: 'MCP 配置' }[type] || type)
 function formatDate(value: string | null | undefined) {
   const date = value ? new Date(value) : null
   if (!date || Number.isNaN(date.getTime())) return '暂无记录'

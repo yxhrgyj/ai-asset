@@ -1,4 +1,4 @@
-export type PortalAssetType = 'RULE' | 'SKILL' | 'DOCUMENT'
+export type PortalAssetType = 'RULE' | 'SKILL' | 'DOCUMENT' | 'MCP_CONFIG'
 export type PortalAssetScope = 'ORGANIZATION' | 'TECH_STACK' | 'PROJECT'
 
 export interface PortalFile {
@@ -51,6 +51,7 @@ export interface Statistics {
     rule: number
     skill: number
     document: number
+    mcpConfig: number
   }
   scopeBreakdown: {
     organization: number

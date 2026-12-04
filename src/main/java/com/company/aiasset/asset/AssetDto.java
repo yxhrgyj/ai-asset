@@ -23,7 +23,10 @@ public final class AssetDto {
                           String techStack,
                           boolean archived,
                           int downloadCount,
-                          Instant updatedAt) {}
+                          Instant updatedAt,
+                          List<String> compatibleTools,
+                          List<String> recommendedModels,
+                          String usageExample) {}
 
     public record VersionInfo(UUID id,
                               int versionNo,
@@ -53,7 +56,8 @@ public final class AssetDto {
         return new Summary(a.getId(), a.getType().name(), a.getName(), a.getSlug(),
                 a.getSummary(), a.getCategory(), List.of(a.getTags()),
                 a.getScope().name(), a.getTechStack(), a.isArchived(),
-                a.getDownloadCount(), a.getUpdatedAt());
+                a.getDownloadCount(), a.getUpdatedAt(), List.of(a.getCompatibleTools()),
+                List.of(a.getRecommendedModels()), a.getUsageExample());
     }
 
     public static VersionInfo of(AssetVersion v) {

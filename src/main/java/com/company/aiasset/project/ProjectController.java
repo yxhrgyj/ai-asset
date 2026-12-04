@@ -1,14 +1,17 @@
 package com.company.aiasset.project;
 
+import com.company.aiasset.asset.Asset;
+import com.company.aiasset.asset.AssetRepository;
 import com.company.aiasset.asset.AssetVersion;
 import com.company.aiasset.asset.AssetVersionRepository;
+import com.company.aiasset.audit.AuditLogService;
 import com.company.aiasset.security.AuthUtil;
 import com.company.aiasset.rule.RuleMergeService;
-import com.company.aiasset.team.TeamMemberRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -22,25 +25,31 @@ public class ProjectController {
 
     private final ProjectRepository projectRepository;
     private final ProjectRuleRepository projectRuleRepository;
-    private final TeamMemberRepository teamMemberRepository;
     private final RuleMergeService ruleMergeService;
     private final AuthUtil authUtil;
     private final AssetVersionRepository assetVersionRepository;
+    private final AssetRepository assets;
+    private final ProjectBundleService bundles;
+    private final AuditLogService audit;
 
     public ProjectController(
             ProjectRepository projectRepository,
             ProjectRuleRepository projectRuleRepository,
-            TeamMemberRepository teamMemberRepository,
             RuleMergeService ruleMergeService,
             AuthUtil authUtil,
-            AssetVersionRepository assetVersionRepository
+            AssetVersionRepository assetVersionRepository,
+            AssetRepository assets,
+            ProjectBundleService bundles,
+            AuditLogService audit
     ) {
         this.projectRepository = projectRepository;
         this.projectRuleRepository = projectRuleRepository;
-        this.teamMemberRepository = teamMemberRepository;
         this.ruleMergeService = ruleMergeService;
         this.authUtil = authUtil;
         this.assetVersionRepository = assetVersionRepository;
+        this.assets = assets;
+        this.bundles = bundles;
+        this.audit = audit;
     }
 
     /**
@@ -122,8 +131,9 @@ public class ProjectController {
      * 更新项目
      */
     @PutMapping("/{id}")
+    @Transactional
     public ResponseEntity<ProjectDto> updateProject(@PathVariable UUID id, @RequestBody UpdateProjectRequest request) {
-        Optional<Project> projectOpt = projectRepository.findById(id);
+        Optional<Project> projectOpt = projectRepository.findByIdForUpdate(id);
 
         if (projectOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -166,8 +176,9 @@ public class ProjectController {
      * 归档项目
      */
     @DeleteMapping("/{id}")
+    @Transactional
     public ResponseEntity<Void> archiveProject(@PathVariable UUID id) {
-        Optional<Project> projectOpt = projectRepository.findById(id);
+        Optional<Project> projectOpt = projectRepository.findByIdForUpdate(id);
 
         if (projectOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -216,8 +227,9 @@ public class ProjectController {
      * 为项目添加规则
      */
     @PostMapping("/{id}/rules")
+    @Transactional
     public ResponseEntity<ProjectRuleDto> addProjectRule(@PathVariable UUID id, @RequestBody AddProjectRuleRequest request) {
-        Optional<Project> projectOpt = projectRepository.findById(id);
+        Optional<Project> projectOpt = projectRepository.findByIdForUpdate(id);
 
         if (projectOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -243,8 +255,7 @@ public class ProjectController {
         }
 
         AssetVersion version = versionOpt.get();
-        if (version.getStatus() != AssetVersion.Status.PUBLISHED
-                && version.getStatus() != AssetVersion.Status.DEPRECATED) {
+        if (!version.isProjectConsumable()) {
             return ResponseEntity.badRequest().build();
         }
 
@@ -252,6 +263,10 @@ public class ProjectController {
                 .anyMatch(existing -> Objects.equals(existing.getAssetId(), version.getAssetId()));
         if (assetAlreadyBound) {
             return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+        Asset asset = assets.findById(version.getAssetId()).orElseThrow();
+        if (asset.getType() != Asset.Type.RULE || asset.isArchived()) {
+            return ResponseEntity.badRequest().build();
         }
 
         ProjectRule rule = new ProjectRule();
@@ -262,6 +277,8 @@ public class ProjectController {
         rule.setAddedBy(authUtil.getCurrentUserId());
 
         rule = projectRuleRepository.save(rule);
+        audit.append(rule.getAddedBy(), "PROJECT_RULE_BIND", "PROJECT", id,
+                Map.of("assetId", rule.getAssetId(), "assetVersionId", rule.getAssetVersionId()));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toRuleDto(rule));
     }
@@ -272,7 +289,7 @@ public class ProjectController {
     @DeleteMapping("/{id}/rules/{assetVersionId}")
     @Transactional
     public ResponseEntity<Void> removeProjectRule(@PathVariable UUID id, @PathVariable UUID assetVersionId) {
-        Optional<Project> projectOpt = projectRepository.findById(id);
+        Optional<Project> projectOpt = projectRepository.findByIdForUpdate(id);
 
         if (projectOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -298,25 +315,7 @@ public class ProjectController {
      */
     @GetMapping("/{id}/merged-rules")
     public ResponseEntity<MergedRulesDto> getMergedRules(@PathVariable UUID id) {
-        if (!projectRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Optional<Project> projectOpt = projectRepository.findById(id);
-        if (projectOpt.isPresent() && !canAccessProject(projectOpt.get())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        RuleMergeService.MergedRulesResult result = ruleMergeService.mergeRulesForProject(id);
-
-        MergedRulesDto dto = new MergedRulesDto();
-        dto.setRules(result.getRules());
-        dto.setOrgCount(result.getOrgCount());
-        dto.setTechStackCount(result.getTechStackCount());
-        dto.setProjectCount(result.getProjectCount());
-        dto.setMergedCount(result.getMergedCount());
-
-        return ResponseEntity.ok(dto);
+        return ResponseEntity.ok(ruleMergeService.mergeRulesForProject(readableProject(id)).dto());
     }
 
     /**
@@ -324,22 +323,76 @@ public class ProjectController {
      */
     @GetMapping("/{id}/merged-rules/markdown")
     public ResponseEntity<String> getMergedRulesMarkdown(@PathVariable UUID id) {
-        if (!projectRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Optional<Project> projectOpt = projectRepository.findById(id);
-        if (projectOpt.isPresent() && !canAccessProject(projectOpt.get())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-
-        RuleMergeService.MergedRulesResult result = ruleMergeService.mergeRulesForProject(id);
+        RuleMergeService.MergedRulesResult result = ruleMergeService.mergeRulesForProject(readableProject(id));
         String markdown = ruleMergeService.exportToMarkdown(result);
 
         return ResponseEntity.ok()
                 .header("Content-Type", "text/markdown; charset=utf-8")
                 .header("Content-Disposition", "attachment; filename=\"rules-" + id + ".md\"")
                 .body(markdown);
+    }
+
+    @GetMapping("/{id}/assets")
+    public List<ProjectAssetDto> getProjectAssets(@PathVariable UUID id) {
+        readableProject(id);
+        return bundles.list(id);
+    }
+
+    public record AssetVersionRequest(UUID assetVersionId) {}
+
+    @PostMapping("/{id}/assets")
+    @Transactional
+    public ResponseEntity<ProjectAssetDto> bindAsset(@PathVariable UUID id, @RequestBody AssetVersionRequest request) {
+        writableProject(id);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(bundles.bind(id, request.assetVersionId(), authUtil.getCurrentUserId()));
+    }
+
+    @PutMapping("/{id}/assets/{assetId}/upgrade")
+    @Transactional
+    public ProjectAssetDto upgradeAsset(@PathVariable UUID id, @PathVariable UUID assetId,
+                                         @RequestBody(required = false) AssetVersionRequest request) {
+        writableProject(id);
+        return bundles.upgradeAsset(id, assetId, request == null ? null : request.assetVersionId(),
+                authUtil.getCurrentUserId());
+    }
+
+    @PutMapping("/{id}/rules/{assetId}/upgrade")
+    @Transactional
+    public ProjectRuleDto upgradeRule(@PathVariable UUID id, @PathVariable UUID assetId,
+                                       @RequestBody(required = false) AssetVersionRequest request) {
+        writableProject(id);
+        return toRuleDto(bundles.upgradeRule(id, assetId, request == null ? null : request.assetVersionId(),
+                authUtil.getCurrentUserId()));
+    }
+
+    @DeleteMapping("/{id}/assets/{assetVersionId}")
+    @Transactional
+    public ResponseEntity<Void> unbindAsset(@PathVariable UUID id, @PathVariable UUID assetVersionId) {
+        writableProject(id);
+        bundles.unbind(id, assetVersionId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/manifest")
+    public ProjectManifestDto manifest(@PathVariable UUID id) {
+        return bundles.snapshot(readableProject(id)).manifest();
+    }
+
+    private Project readableProject(UUID id) {
+        Project project = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "项目不存在"));
+        if (!canAccessProject(project)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权访问此项目");
+        return project;
+    }
+
+    private void writableProject(UUID id) {
+        Project project = projectRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "项目不存在"));
+        if (!project.getOwnerUserId().equals(authUtil.getCurrentUserId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅项目拥有者可修改");
+        }
+        if (project.isArchived()) throw new ResponseStatusException(HttpStatus.CONFLICT, "项目已归档");
     }
 
     // 权限检查

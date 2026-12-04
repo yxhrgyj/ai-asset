@@ -18,7 +18,7 @@ import java.util.UUID;
 public class Asset {
 
     /** 与 assets_type_check 一致。 */
-    public enum Type { RULE, SKILL, DOCUMENT }
+    public enum Type { RULE, SKILL, DOCUMENT, MCP_CONFIG }
 
     /** 与 assets_scope_check 一致。 */
     public enum Scope { ORGANIZATION, TECH_STACK, PROJECT }
@@ -50,6 +50,17 @@ public class Asset {
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(nullable = false, columnDefinition = "text[]")
     private String[] tags = new String[0];
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "compatible_tools", nullable = false, columnDefinition = "text[]")
+    private String[] compatibleTools = {"trae"};
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "recommended_models", nullable = false, columnDefinition = "text[]")
+    private String[] recommendedModels = new String[0];
+
+    @Column(name = "usage_example")
+    private String usageExample;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -98,6 +109,15 @@ public class Asset {
 
     public String[] getTags() { return tags; }
     public void setTags(String[] tags) { this.tags = tags == null ? new String[0] : tags; }
+
+    public String[] getCompatibleTools() { return compatibleTools; }
+    public void setCompatibleTools(String[] compatibleTools) { this.compatibleTools = compatibleTools; }
+
+    public String[] getRecommendedModels() { return recommendedModels; }
+    public void setRecommendedModels(String[] recommendedModels) { this.recommendedModels = recommendedModels; }
+
+    public String getUsageExample() { return usageExample; }
+    public void setUsageExample(String usageExample) { this.usageExample = usageExample; }
 
     public Scope getScope() { return scope; }
     public void setScope(Scope scope) { this.scope = scope; }

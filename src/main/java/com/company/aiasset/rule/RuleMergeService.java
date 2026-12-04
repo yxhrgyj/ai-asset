@@ -4,235 +4,148 @@ import com.company.aiasset.asset.Asset;
 import com.company.aiasset.asset.AssetRepository;
 import com.company.aiasset.asset.AssetVersion;
 import com.company.aiasset.asset.AssetVersionRepository;
+import com.company.aiasset.project.MergedRuleItemDto;
+import com.company.aiasset.project.MergedRulesDto;
 import com.company.aiasset.project.Project;
-import com.company.aiasset.project.ProjectRepository;
+import com.company.aiasset.project.ProjectRule;
 import com.company.aiasset.project.ProjectRuleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-/**
- * 规则合并引擎。按优先级合并三层规则：组织级 < 技术栈级 < 项目级。
- * 重复的 rule_key 按优先级覆盖，最终输出合并后的规则列表。
- */
 @Service
 public class RuleMergeService {
+    private static final Comparator<MergedRuleItemDto> DISPLAY_ORDER = Comparator
+            .comparing(MergedRuleItemDto::level).thenComparing(MergedRuleItemDto::sourceScope)
+            .thenComparingInt(MergedRuleItemDto::sortOrder).thenComparing(MergedRuleItemDto::sourceAssetSlug)
+            .thenComparing(MergedRuleItemDto::ruleKey);
 
-    private final AssetRepository assetRepository;
-    private final AssetVersionRepository assetVersionRepository;
-    private final RuleItemRepository ruleItemRepository;
-    private final ProjectRepository projectRepository;
-    private final ProjectRuleRepository projectRuleRepository;
+    private final AssetRepository assets;
+    private final AssetVersionRepository versions;
+    private final RuleItemRepository items;
+    private final ProjectRuleRepository projectRules;
 
-    public RuleMergeService(
-            AssetRepository assetRepository,
-            AssetVersionRepository assetVersionRepository,
-            RuleItemRepository ruleItemRepository,
-            ProjectRepository projectRepository,
-            ProjectRuleRepository projectRuleRepository
-    ) {
-        this.assetRepository = assetRepository;
-        this.assetVersionRepository = assetVersionRepository;
-        this.ruleItemRepository = ruleItemRepository;
-        this.projectRepository = projectRepository;
-        this.projectRuleRepository = projectRuleRepository;
+    public RuleMergeService(AssetRepository assets, AssetVersionRepository versions,
+                            RuleItemRepository items, ProjectRuleRepository projectRules) {
+        this.assets = assets;
+        this.versions = versions;
+        this.items = items;
+        this.projectRules = projectRules;
     }
 
-    /**
-     * 为项目合并规则
-     */
+    public record Source(Asset.Scope scope, Asset asset, AssetVersion version) {}
+
+    public record MergedRulesResult(MergedRulesDto dto, List<Source> sources) {}
+
     @Transactional(readOnly = true)
-    public MergedRulesResult mergeRulesForProject(UUID projectId) {
-        Project project = projectRepository.findById(projectId)
-                .orElseThrow(() -> new IllegalArgumentException("Project not found"));
+    public MergedRulesResult mergeRulesForProject(Project project) {
+        List<Source> sources = new ArrayList<>(collectPublished(Asset.Scope.ORGANIZATION, asset -> true));
+        sources.addAll(collectTechStackRules(project.getTechStacks()));
+        sources.addAll(collectProjectRules(project.getId()));
+        sources.sort(Comparator.comparing(Source::scope).thenComparing(source -> source.asset().getSlug()));
 
-        // 1. 收集组织级规则（全局 RULE 资产，scope=ORGANIZATION）
-        List<RuleItem> orgRules = collectOrganizationRules();
+        List<UUID> versionIds = sources.stream().map(source -> source.version().getId()).distinct().toList();
+        Map<UUID, List<RuleItem>> byVersion = versionIds.isEmpty() ? Map.of()
+                : items.findByAssetVersionIds(versionIds).stream()
+                        .collect(Collectors.groupingBy(RuleItem::getAssetVersionId));
 
-        // 2. 收集技术栈级规则（匹配项目声明的 techStacks）
-        List<RuleItem> techStackRules = collectTechStackRules(project.getTechStacks());
-
-        // 3. 收集项目级规则（项目手工绑定的规则）
-        List<RuleItem> projectRules = collectProjectRules(projectId);
-
-        // 4. 合并：组织 < 技术栈 < 项目，按 rule_key 去重
-        List<RuleItem> merged = merge(orgRules, techStackRules, projectRules);
-
-        return new MergedRulesResult(merged, orgRules.size(), techStackRules.size(), projectRules.size());
-    }
-
-    /**
-     * 收集组织级规则
-     */
-    private List<RuleItem> collectOrganizationRules() {
-        List<Asset> orgAssets = assetRepository.findByTypeAndScopeAndArchivedFalse(
-                Asset.Type.RULE,
-                Asset.Scope.ORGANIZATION
-        );
-
-        // 获取每个资产的已发布版本
-        List<UUID> publishedVersionIds = new ArrayList<>();
-        for (Asset asset : orgAssets) {
-            List<AssetVersion> versions = assetVersionRepository.findByAssetIdOrderByCreatedAtDesc(asset.getId());
-            versions.stream()
-                    .filter(v -> v.getStatus() == AssetVersion.Status.PUBLISHED)
-                    .findFirst()
-                    .ifPresent(v -> publishedVersionIds.add(v.getId()));
-        }
-
-        if (publishedVersionIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return ruleItemRepository.findByAssetVersionIds(publishedVersionIds);
-    }
-
-    /**
-     * 收集技术栈级规则
-     */
-    private List<RuleItem> collectTechStackRules(String[] techStacks) {
-        if (techStacks == null || techStacks.length == 0) {
-            return Collections.emptyList();
-        }
-
-        List<Asset> techStackAssets = assetRepository.findByTypeAndScopeAndArchivedFalse(
-                Asset.Type.RULE,
-                Asset.Scope.TECH_STACK
-        );
-
-        // 筛选 tags 包含项目声明的任一技术栈的资产
-        Set<String> projectTechSet = new HashSet<>(Arrays.asList(techStacks));
-        List<UUID> matchedVersionIds = new ArrayList<>();
-
-        for (Asset asset : techStackAssets) {
-            String[] tags = asset.getTags();
-            if (tags == null || tags.length == 0) {
-                continue;
-            }
-
-            boolean matches = Arrays.stream(tags).anyMatch(projectTechSet::contains);
-            if (matches) {
-                List<AssetVersion> versions = assetVersionRepository.findByAssetIdOrderByCreatedAtDesc(asset.getId());
-                versions.stream()
-                        .filter(v -> v.getStatus() == AssetVersion.Status.PUBLISHED)
-                        .findFirst()
-                        .ifPresent(v -> matchedVersionIds.add(v.getId()));
+        Map<String, MergedRuleItemDto> merged = new HashMap<>();
+        Map<Asset.Scope, Integer> counts = new EnumMap<>(Asset.Scope.class);
+        for (Source source : sources) {
+            for (RuleItem item : byVersion.getOrDefault(source.version().getId(), List.of())) {
+                counts.merge(source.scope(), 1, Integer::sum);
+                MergedRuleItemDto previous = merged.get(item.getRuleKey());
+                merged.put(item.getRuleKey(), withSource(item, source, previous));
             }
         }
-
-        if (matchedVersionIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return ruleItemRepository.findByAssetVersionIds(matchedVersionIds);
+        List<MergedRuleItemDto> rules = merged.values().stream().sorted(DISPLAY_ORDER).toList();
+        return new MergedRulesResult(new MergedRulesDto(rules,
+                counts.getOrDefault(Asset.Scope.ORGANIZATION, 0),
+                counts.getOrDefault(Asset.Scope.TECH_STACK, 0),
+                counts.getOrDefault(Asset.Scope.PROJECT, 0), rules.size()), List.copyOf(sources));
     }
 
-    /**
-     * 收集项目级规则
-     */
-    private List<RuleItem> collectProjectRules(UUID projectId) {
-        List<UUID> versionIds = projectRuleRepository.findAssetVersionIdsByProjectId(projectId);
-
-        if (versionIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return ruleItemRepository.findByAssetVersionIds(versionIds);
+    private List<Source> collectTechStackRules(String[] techStacks) {
+        if (techStacks == null || techStacks.length == 0) return List.of();
+        Set<String> projectTechSet = Arrays.stream(techStacks).filter(Objects::nonNull)
+                .map(RuleMergeService::normalize).filter(stack -> !stack.isEmpty()).collect(Collectors.toSet());
+        if (projectTechSet.isEmpty()) return List.of();
+        return collectPublished(Asset.Scope.TECH_STACK, asset -> projectTechSet.contains(normalize(asset.getTechStack()))
+                || Arrays.stream(asset.getTags()).map(RuleMergeService::normalize).anyMatch(projectTechSet::contains));
     }
 
-    /**
-     * 合并规则：按优先级覆盖相同 rule_key
-     */
-    private List<RuleItem> merge(List<RuleItem> org, List<RuleItem> techStack, List<RuleItem> project) {
-        Map<String, RuleItem> ruleMap = new LinkedHashMap<>();
-
-        // 优先级从低到高：组织 < 技术栈 < 项目
-        for (RuleItem rule : org) {
-            ruleMap.put(rule.getRuleKey(), rule);
-        }
-
-        for (RuleItem rule : techStack) {
-            ruleMap.put(rule.getRuleKey(), rule);
-        }
-
-        for (RuleItem rule : project) {
-            ruleMap.put(rule.getRuleKey(), rule);
-        }
-
-        return new ArrayList<>(ruleMap.values());
+    private List<Source> collectPublished(Asset.Scope scope, Predicate<Asset> matches) {
+        Map<UUID, Asset> candidates = assets.findByTypeAndScopeAndArchivedFalse(Asset.Type.RULE, scope).stream()
+                .filter(matches).collect(Collectors.toMap(Asset::getId, Function.identity()));
+        if (candidates.isEmpty()) return List.of();
+        return versions.findLatestPublishedForAssets(candidates.keySet()).stream()
+                .map(version -> new Source(scope, candidates.get(version.getAssetId()), version)).toList();
     }
 
-    /**
-     * 导出为 Markdown 格式
-     */
+    private List<Source> collectProjectRules(UUID projectId) {
+        List<ProjectRule> bindings = projectRules.findByProjectIdOrderByCreatedAt(projectId).stream()
+                .filter(binding -> Boolean.TRUE.equals(binding.getEnabled())).toList();
+        if (bindings.isEmpty()) return List.of();
+        Map<UUID, AssetVersion> pinned = versions.findAllById(bindings.stream()
+                        .map(ProjectRule::getAssetVersionId).toList()).stream()
+                .filter(AssetVersion::isProjectConsumable)
+                .collect(Collectors.toMap(AssetVersion::getId, Function.identity()));
+        Map<UUID, Asset> candidates = assets.findAllById(bindings.stream().map(ProjectRule::getAssetId).toList())
+                .stream().filter(asset -> !asset.isArchived() && asset.getType() == Asset.Type.RULE)
+                .collect(Collectors.toMap(Asset::getId, Function.identity()));
+
+        List<Source> sources = new ArrayList<>();
+        for (ProjectRule binding : bindings) {
+            Asset asset = candidates.get(binding.getAssetId());
+            AssetVersion version = pinned.get(binding.getAssetVersionId());
+            if (asset != null && version != null && version.getAssetId().equals(asset.getId())) {
+                sources.add(new Source(Asset.Scope.PROJECT, asset, version));
+            }
+        }
+        return sources;
+    }
+
+    private static MergedRuleItemDto withSource(RuleItem entity, Source source, MergedRuleItemDto previous) {
+        EnumSet<Asset.Scope> overridden = EnumSet.noneOf(Asset.Scope.class);
+        if (previous != null) {
+            overridden.addAll(previous.overriddenScopes());
+            if (previous.sourceScope() != source.scope()) overridden.add(previous.sourceScope());
+        }
+        RuleItemDto item = RuleItemDto.of(entity);
+        return new MergedRuleItemDto(item.ruleKey(), item.title(), item.body(), item.level(), item.pathGlobs(),
+                item.sortOrder(), source.scope(), source.asset().getId(), source.asset().getSlug(),
+                source.asset().getName(), source.version().getVersionNo(), List.copyOf(overridden));
+    }
+
+    private static String normalize(String stack) {
+        return stack == null ? "" : stack.strip().toLowerCase(Locale.ROOT);
+    }
+
     public String exportToMarkdown(MergedRulesResult result) {
-        StringBuilder md = new StringBuilder();
-
-        md.append("# 合并后的规则\n\n");
+        MergedRulesDto dto = result.dto();
+        StringBuilder md = new StringBuilder("# 合并后的规则\n\n");
         md.append("规则统计：\n");
-        md.append("- 组织级规则：").append(result.getOrgCount()).append(" 条\n");
-        md.append("- 技术栈级规则：").append(result.getTechStackCount()).append(" 条\n");
-        md.append("- 项目级规则：").append(result.getProjectCount()).append(" 条\n");
-        md.append("- **合并后规则：").append(result.getMergedCount()).append(" 条**\n\n");
+        md.append("- 组织级规则：").append(dto.orgCount()).append(" 条\n");
+        md.append("- 技术栈级规则：").append(dto.techStackCount()).append(" 条\n");
+        md.append("- 项目级规则：").append(dto.projectCount()).append(" 条\n");
+        md.append("- **合并后规则：").append(dto.mergedCount()).append(" 条**\n\n");
         md.append("---\n\n");
 
-        for (RuleItem rule : result.getRules()) {
-            md.append("## ").append(rule.getTitle()).append("\n\n");
-            md.append("**规则键：** `").append(rule.getRuleKey()).append("`\n\n");
-            md.append("**级别：** ").append(rule.getLevel()).append("\n\n");
-
-            if (rule.getPathGlobs() != null && rule.getPathGlobs().length > 0) {
+        for (MergedRuleItemDto rule : dto.rules()) {
+            md.append("## ").append(rule.title()).append("\n\n");
+            md.append("**规则键：** `").append(rule.ruleKey()).append("`\n\n");
+            md.append("**级别：** ").append(rule.level()).append("\n\n");
+            if (!rule.pathGlobs().isEmpty()) {
                 md.append("**适用路径：**\n");
-                for (String glob : rule.getPathGlobs()) {
-                    md.append("- `").append(glob).append("`\n");
-                }
+                for (String glob : rule.pathGlobs()) md.append("- `").append(glob).append("`\n");
                 md.append("\n");
             }
-
-            md.append("**规则内容：**\n\n");
-            md.append(rule.getBody()).append("\n\n");
-            md.append("---\n\n");
+            md.append("**规则内容：**\n\n").append(rule.body()).append("\n\n---\n\n");
         }
-
         return md.toString();
-    }
-
-    /**
-     * 合并结果
-     */
-    public static class MergedRulesResult {
-        private final List<RuleItem> rules;
-        private final int orgCount;
-        private final int techStackCount;
-        private final int projectCount;
-
-        public MergedRulesResult(List<RuleItem> rules, int orgCount, int techStackCount, int projectCount) {
-            this.rules = rules;
-            this.orgCount = orgCount;
-            this.techStackCount = techStackCount;
-            this.projectCount = projectCount;
-        }
-
-        public List<RuleItem> getRules() {
-            return rules;
-        }
-
-        public int getOrgCount() {
-            return orgCount;
-        }
-
-        public int getTechStackCount() {
-            return techStackCount;
-        }
-
-        public int getProjectCount() {
-            return projectCount;
-        }
-
-        public int getMergedCount() {
-            return rules.size();
-        }
     }
 }

@@ -1,10 +1,11 @@
 package com.company.aiasset.project;
 
+import com.company.aiasset.asset.AssetRepository;
 import com.company.aiasset.asset.AssetVersion;
 import com.company.aiasset.asset.AssetVersionRepository;
+import com.company.aiasset.audit.AuditLogService;
 import com.company.aiasset.rule.RuleMergeService;
 import com.company.aiasset.security.AuthUtil;
-import com.company.aiasset.team.TeamMemberRepository;
 import com.company.aiasset.user.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,13 +37,17 @@ class ProjectControllerTest {
     @Mock
     private ProjectRuleRepository projectRuleRepository;
     @Mock
-    private TeamMemberRepository teamMemberRepository;
-    @Mock
     private RuleMergeService ruleMergeService;
     @Mock
     private AuthUtil authUtil;
     @Mock
     private AssetVersionRepository assetVersionRepository;
+    @Mock
+    private AssetRepository assets;
+    @Mock
+    private ProjectBundleService bundles;
+    @Mock
+    private AuditLogService audit;
 
     private ProjectController controller;
     private UUID currentUserId;
@@ -66,10 +71,12 @@ class ProjectControllerTest {
         controller = new ProjectController(
                 projectRepository,
                 projectRuleRepository,
-                teamMemberRepository,
                 ruleMergeService,
                 authUtil,
-                assetVersionRepository
+                assetVersionRepository,
+                assets,
+                bundles,
+                audit
         );
     }
 
@@ -100,7 +107,6 @@ class ProjectControllerTest {
         ResponseEntity<ProjectDto> response = controller.getProject(teamProject.getId());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        verifyNoInteractions(teamMemberRepository);
     }
 
     @Test
@@ -119,7 +125,7 @@ class ProjectControllerTest {
     @Test
     void updateProjectRejectsAnArchivedProject() {
         Project archived = project(UUID.randomUUID(), currentUserId, null, true);
-        when(projectRepository.findById(archived.getId())).thenReturn(Optional.of(archived));
+        when(projectRepository.findByIdForUpdate(archived.getId())).thenReturn(Optional.of(archived));
         UpdateProjectRequest request = new UpdateProjectRequest();
         request.setName("new name");
 
@@ -132,7 +138,7 @@ class ProjectControllerTest {
     @Test
     void archiveProjectRejectsAnAlreadyArchivedProject() {
         Project archived = project(UUID.randomUUID(), currentUserId, null, true);
-        when(projectRepository.findById(archived.getId())).thenReturn(Optional.of(archived));
+        when(projectRepository.findByIdForUpdate(archived.getId())).thenReturn(Optional.of(archived));
 
         ResponseEntity<Void> response = controller.archiveProject(archived.getId());
 
@@ -143,7 +149,7 @@ class ProjectControllerTest {
     @Test
     void addProjectRuleRejectsAnArchivedProject() {
         Project archived = project(UUID.randomUUID(), currentUserId, null, true);
-        when(projectRepository.findById(archived.getId())).thenReturn(Optional.of(archived));
+        when(projectRepository.findByIdForUpdate(archived.getId())).thenReturn(Optional.of(archived));
         AddProjectRuleRequest request = ruleRequest(UUID.randomUUID());
 
         ResponseEntity<ProjectRuleDto> response = controller.addProjectRule(archived.getId(), request);
@@ -157,7 +163,7 @@ class ProjectControllerTest {
     void removeProjectRuleRejectsAnArchivedProject() {
         Project archived = project(UUID.randomUUID(), currentUserId, null, true);
         UUID versionId = UUID.randomUUID();
-        when(projectRepository.findById(archived.getId())).thenReturn(Optional.of(archived));
+        when(projectRepository.findByIdForUpdate(archived.getId())).thenReturn(Optional.of(archived));
 
         ResponseEntity<Void> response = controller.removeProjectRule(archived.getId(), versionId);
 
@@ -170,7 +176,7 @@ class ProjectControllerTest {
     void addProjectRuleReturnsNotFoundForAMissingAssetVersion() {
         Project project = project(UUID.randomUUID(), currentUserId, null, false);
         UUID missingVersionId = UUID.randomUUID();
-        when(projectRepository.findById(project.getId())).thenReturn(Optional.of(project));
+        when(projectRepository.findByIdForUpdate(project.getId())).thenReturn(Optional.of(project));
         when(assetVersionRepository.findById(missingVersionId)).thenReturn(Optional.empty());
 
         ResponseEntity<ProjectRuleDto> response =
@@ -185,7 +191,7 @@ class ProjectControllerTest {
         Project project = project(UUID.randomUUID(), currentUserId, null, false);
         UUID versionId = UUID.randomUUID();
         AssetVersion draft = version(UUID.randomUUID(), AssetVersion.Status.DRAFT);
-        when(projectRepository.findById(project.getId())).thenReturn(Optional.of(project));
+        when(projectRepository.findByIdForUpdate(project.getId())).thenReturn(Optional.of(project));
         when(assetVersionRepository.findById(versionId)).thenReturn(Optional.of(draft));
 
         ResponseEntity<ProjectRuleDto> response =
@@ -204,7 +210,7 @@ class ProjectControllerTest {
         ProjectRule existing = new ProjectRule();
         existing.setAssetId(assetId);
 
-        when(projectRepository.findById(project.getId())).thenReturn(Optional.of(project));
+        when(projectRepository.findByIdForUpdate(project.getId())).thenReturn(Optional.of(project));
         when(assetVersionRepository.findById(requestedVersionId)).thenReturn(Optional.of(published));
         when(projectRuleRepository.findByProjectIdOrderByCreatedAt(project.getId()))
                 .thenReturn(List.of(existing));
@@ -244,7 +250,8 @@ class ProjectControllerTest {
     private static AssetVersion version(UUID assetId, AssetVersion.Status status) {
         AssetVersion version = mock(AssetVersion.class);
         lenient().when(version.getAssetId()).thenReturn(assetId);
-        when(version.getStatus()).thenReturn(status);
+        when(version.isProjectConsumable()).thenReturn(status == AssetVersion.Status.PUBLISHED
+                || status == AssetVersion.Status.DEPRECATED);
         return version;
     }
 }

@@ -1,6 +1,8 @@
 package com.company.aiasset.project;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -21,6 +23,10 @@ public interface ProjectRepository extends JpaRepository<Project, UUID> {
      * 检查 slug 是否已存在
      */
     boolean existsBySlug(String slug);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Project p where p.id = :id")
+    Optional<Project> findByIdForUpdate(@Param("id") UUID id);
 
     /**
      * 查找用户拥有的所有项目（未归档）

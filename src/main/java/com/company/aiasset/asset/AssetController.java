@@ -1,13 +1,10 @@
 package com.company.aiasset.asset;
 
 import com.company.aiasset.security.CurrentUser;
-import com.company.aiasset.user.User;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -69,32 +66,18 @@ public class AssetController {
                                   @RequestParam(required = false) Integer versionNo,
                                   CurrentUser current) {
         Asset a = service.mustFind(id);
-        List<AssetVersion> all = service.versionsOf(id);
-        boolean canEdit = current.canAuthor()
-                && (a.getOwnerUserId().equals(current.user().getId())
-                    || current.user().getRole() == User.Role.ADMIN);
-        if (!canEdit) {
-            if (a.isArchived()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "资产已归档");
-            all = all.stream().filter(v -> v.getStatus() == AssetVersion.Status.PUBLISHED).toList();
-        }
-
-        AssetVersion shown = versionNo != null
-                ? all.stream().filter(v -> v.getVersionNo() == versionNo).findFirst()
-                      .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "版本不存在"))
-                : canEdit ? all.stream().filter(v -> v.getStatus() == AssetVersion.Status.DRAFT).findFirst()
-                      .orElse(all.isEmpty() ? null : all.get(0))
-                : (all.isEmpty() ? null : all.get(0));
-        if (shown == null && !canEdit) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "没有可读取的版本");
+        AssetService.DisplayVersions display = service.displayVersions(a, versionNo, current);
+        AssetVersion shown = display.shown();
 
         return new AssetDto.Detail(
                 AssetDto.of(a),
                 shown == null ? null : AssetDto.of(shown),
                 shown == null ? null : shown.getBody(),
-                all.stream().map(AssetDto::of).toList(),
+                display.visible().stream().map(AssetDto::of).toList(),
                 shown == null ? List.of()
                         : files.findByAssetVersionIdOrderByRelativePath(shown.getId())
                                .stream().map(AssetDto::of).toList(),
-                canEdit);
+                display.canEdit());
     }
 
     @PostMapping

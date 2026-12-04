@@ -1,5 +1,6 @@
 package com.company.aiasset.storage;
 
+import com.company.aiasset.audit.AuditLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +18,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,10 +27,13 @@ public class StorageSettingsService {
     private static final Logger log = LoggerFactory.getLogger(StorageSettingsService.class);
     private final JdbcTemplate jdbc;
     private final Path defaultRoot;
+    private final AuditLogService audit;
 
-    public StorageSettingsService(JdbcTemplate jdbc, @Value("${app.storage.root}") String defaultRoot) {
+    public StorageSettingsService(JdbcTemplate jdbc, @Value("${app.storage.root}") String defaultRoot,
+                                  AuditLogService audit) {
         this.jdbc = jdbc;
         this.defaultRoot = Path.of(defaultRoot).toAbsolutePath().normalize();
+        this.audit = audit;
     }
 
     public record Settings(String path, boolean configured, String serverPlatform,
@@ -92,6 +97,8 @@ public class StorageSettingsService {
                 ON CONFLICT (id) DO UPDATE SET active_location_id = EXCLUDED.active_location_id,
                     updated_by = EXCLUDED.updated_by, updated_at = clock_timestamp()
                 """, location.id(), defaultRoot.toString(), userId);
+        audit.append(userId, "STORAGE_CONFIG_UPDATE", "STORAGE", location.id(),
+                Map.of("path", root.toString()));
         return get();
     }
 

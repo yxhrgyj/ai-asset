@@ -1,5 +1,7 @@
 package com.company.aiasset.storage;
 
+import com.company.aiasset.audit.AuditLogService;
+
 import com.company.aiasset.asset.*;
 import com.company.aiasset.security.CurrentUser;
 import com.company.aiasset.user.User;
@@ -51,6 +53,7 @@ class StorageSettingsTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
     @Autowired StorageSettingsService settings;
+    @Autowired AuditLogService audit;
     @Autowired FileStorage storage;
     @Autowired AssetService assets;
     @Autowired AssetVersionRepository versions;
@@ -103,6 +106,10 @@ class StorageSettingsTest {
         assertEquals(directory.toRealPath().toString(), settings.get().path());
         assertTrue(Files.exists(StoragePaths.marker(settings.activeLocation())));
         assertEquals(admin.getId(), jdbc.queryForObject("SELECT updated_by FROM attachment_storage_settings WHERE id = 1", UUID.class));
+        assertEquals(directory.toRealPath().toString(), jdbc.queryForObject("""
+                SELECT detail->>'path' FROM audit_logs
+                WHERE actor_user_id = ? AND action = 'STORAGE_CONFIG_UPDATE'
+                """, String.class, admin.getId()));
     }
 
     @Test
@@ -131,7 +138,7 @@ class StorageSettingsTest {
         settings.save(second.toString(), admin.getId());
         FileStorage.Stored secondFile = storage.store(bytes("second NAS"));
 
-        StorageSettingsService restarted = new StorageSettingsService(jdbc, ROOT.resolve("changed-default").toString());
+        StorageSettingsService restarted = new StorageSettingsService(jdbc, ROOT.resolve("changed-default").toString(), audit);
         FileStorage reader = new FileStorage(restarted);
         assertEquals(second.toRealPath().toString(), restarted.get().path());
         assertEquals(ROOT.resolve("legacy"), restarted.legacyLocation().root());

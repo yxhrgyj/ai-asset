@@ -30,7 +30,7 @@ public class ProjectRule {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
+    @Column(name = "updated_at", nullable = false, insertable = false)
     private LocalDateTime updatedAt;
 
     public UUID getId() {
@@ -87,5 +87,10 @@ public class ProjectRule {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    void upgradeTo(UUID versionId) {
+        setAssetVersionId(versionId);
+        updatedAt = LocalDateTime.now();
     }
 }

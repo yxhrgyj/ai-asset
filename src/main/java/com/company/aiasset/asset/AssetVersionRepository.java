@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +42,16 @@ public interface AssetVersionRepository extends JpaRepository<AssetVersion, UUID
            limit 1
            """)
     Optional<AssetVersion> findLatestPublished(@Param("assetId") UUID assetId);
+
+    @Query("""
+           select v from AssetVersion v
+           where v.assetId in :assetIds
+             and v.status = com.company.aiasset.asset.AssetVersion$Status.PUBLISHED
+             and v.versionNo = (select max(p.versionNo) from AssetVersion p
+                 where p.assetId = v.assetId
+                   and p.status = com.company.aiasset.asset.AssetVersion$Status.PUBLISHED)
+           """)
+    List<AssetVersion> findLatestPublishedForAssets(@Param("assetIds") Collection<UUID> assetIds);
 
     @Query("select coalesce(max(v.versionNo), 0) from AssetVersion v where v.assetId = :assetId")
     int maxVersionNo(@Param("assetId") UUID assetId);

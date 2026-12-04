@@ -18,6 +18,10 @@ import java.util.UUID;
 @Table(name = "asset_versions")
 public class AssetVersion {
 
+    public boolean isProjectConsumable() {
+        return status == Status.PUBLISHED || status == Status.DEPRECATED;
+    }
+
     /** 与 asset_versions_status_check 一致。v1 只用到 DRAFT 与 PUBLISHED，其余为第 3 步预留。 */
     public enum Status { DRAFT, PENDING, REJECTED, PUBLISHED, DEPRECATED, WITHDRAWN }
 

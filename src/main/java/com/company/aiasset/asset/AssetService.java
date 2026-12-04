@@ -1,5 +1,9 @@
 package com.company.aiasset.asset;
 
+import com.company.aiasset.audit.AuditLogService;
+import com.company.aiasset.project.ProjectAssetRepository;
+import com.company.aiasset.rule.RuleItem;
+import com.company.aiasset.rule.RuleItemRepository;
 import com.company.aiasset.security.CurrentUser;
 import com.company.aiasset.user.User;
 import org.springframework.http.HttpStatus;
@@ -11,9 +15,12 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -29,13 +36,20 @@ public class AssetService {
     private final AssetVersionRepository versions;
     private final AssetDownloadRepository downloads;
     private final AssetFileRepository files;
+    private final RuleItemRepository ruleItems;
+    private final ProjectAssetRepository projectAssets;
+    private final AuditLogService audit;
 
     public AssetService(AssetRepository assets, AssetVersionRepository versions,
-                        AssetDownloadRepository downloads, AssetFileRepository files) {
+                        AssetDownloadRepository downloads, AssetFileRepository files,
+                        RuleItemRepository ruleItems, ProjectAssetRepository projectAssets, AuditLogService audit) {
         this.assets = assets;
         this.versions = versions;
         this.downloads = downloads;
         this.files = files;
+        this.ruleItems = ruleItems;
+        this.projectAssets = projectAssets;
+        this.audit = audit;
     }
 
     public record CreateRequest(Asset.Type type,
@@ -45,7 +59,15 @@ public class AssetService {
                                 String category,
                                 String[] tags,
                                 Asset.Scope scope,
-                                String techStack) {}
+                                String techStack,
+                                String[] compatibleTools,
+                                String[] recommendedModels,
+                                String usageExample) {
+        public CreateRequest(Asset.Type type, String name, String slug, String summary, String category,
+                             String[] tags, Asset.Scope scope, String techStack) {
+            this(type, name, slug, summary, category, tags, scope, techStack, null, null, null);
+        }
+    }
 
     @Transactional
     public Asset create(CreateRequest req, CurrentUser current) {
@@ -61,6 +83,7 @@ public class AssetService {
         a.setScope(req.scope() == null ? Asset.Scope.ORGANIZATION : req.scope());
         a.setTechStack(req.techStack());
         a.setOwnerUserId(current.user().getId());
+        applyToolMetadata(a, req);
 
         // assets_tech_stack_pairing 在数据库层也会拦，但报错信息不友好。
         if ((a.getScope() == Asset.Scope.TECH_STACK) != (a.getTechStack() != null && !a.getTechStack().isBlank())) {
@@ -79,24 +102,31 @@ public class AssetService {
         v.setStatus(AssetVersion.Status.DRAFT);
         v.setCreatedBy(current.user().getId());
         versions.save(v);
+        audit.append(current.user().getId(), "ASSET_CREATE", "ASSET", a.getId(),
+                Map.of("assetVersionId", v.getId(), "type", a.getType()));
 
         return a;
     }
 
     @Transactional
     public Asset updateMeta(UUID assetId, CreateRequest req, CurrentUser current) {
-        Asset a = mustFind(assetId);
+        Asset a = findForUpdate(assetId);
         requireOwnerOrAdmin(a, current);
 
         if (req.name() != null)     a.setName(requireText(req.name(), "name"));
         if (req.summary() != null)  a.setSummary(req.summary());
         if (req.category() != null) a.setCategory(req.category());
         if (req.tags() != null)     a.setTags(req.tags());
+        if (req.type() == Asset.Type.RULE && a.getType() != Asset.Type.RULE
+                && projectAssets.existsByAssetId(assetId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "请先解除项目的套件绑定，再将资产改为 RULE");
+        }
         if (req.type() != null)     a.setType(req.type());
         if (req.scope() != null) {
             a.setScope(req.scope());
             a.setTechStack(req.scope() == Asset.Scope.TECH_STACK ? req.techStack() : null);
         }
+        applyToolMetadata(a, req);
         // slug 不允许改：已经发出去的链接会失效。要换标识就新建资产。
         return a;
     }
@@ -120,19 +150,21 @@ public class AssetService {
     }
 
     /**
-     * 发布当前草稿。content_hash 覆盖正文与附件清单，
+     * 发布当前草稿。content_hash 覆盖正文、附件清单和结构化规则，
      * asset_versions_published_needs_hash 要求它非空。
      */
     @Transactional
     public AssetVersion publish(UUID assetId, CurrentUser current) {
-        Asset a = mustFind(assetId);
+        Asset a = findForUpdate(assetId);
         requireOwnerOrAdmin(a, current);
         if (a.isArchived()) throw bad("请先恢复归档资产，再发布新版本");
 
         AssetVersion v = versions.findOpenVersion(assetId)
                 .orElseThrow(() -> bad("没有待发布的草稿"));
         List<AssetFile> attachments = files.findByAssetVersionIdOrderByRelativePath(v.getId());
-        if ((v.getBody() == null || v.getBody().isBlank()) && attachments.isEmpty()) {
+        List<RuleItem> rules = ruleItems.findByAssetVersionIdOrderBySortOrderAscRuleKeyAsc(v.getId());
+        boolean hasRules = a.getType() == Asset.Type.RULE && !rules.isEmpty();
+        if ((v.getBody() == null || v.getBody().isBlank()) && attachments.isEmpty() && !hasRules) {
             throw bad("请先保存正文或上传附件，再发布资产");
         }
         v.setStatus(AssetVersion.Status.PUBLISHED);
@@ -140,8 +172,21 @@ public class AssetService {
         for (AssetFile file : attachments) {
             content.append('\0').append(file.getRelativePath()).append('\0').append(file.getContentHash());
         }
+        if (!rules.isEmpty()) {
+            content.append('\0').append("rule_items").append('\0').append(rules.size());
+            for (RuleItem rule : rules) {
+                String[] globs = rule.getPathGlobs() == null ? new String[0] : rule.getPathGlobs();
+                content.append('\0').append(rule.getRuleKey()).append('\0').append(rule.getLevel())
+                        .append('\0').append(rule.getTitle()).append('\0').append(rule.getBody())
+                        .append('\0').append(rule.getSortOrder()).append('\0').append(globs.length);
+                for (String glob : globs) content.append('\0').append(glob == null ? "" : glob);
+            }
+        }
         v.setContentHash(sha256(content.toString()));
         v.setPublishedAt(Instant.now());
+        versions.flush();
+        audit.append(current.user().getId(), "ASSET_PUBLISH", "ASSET", assetId,
+                Map.of("assetVersionId", v.getId(), "versionNo", v.getVersionNo(), "contentHash", v.getContentHash()));
         return v;
     }
 
@@ -151,7 +196,7 @@ public class AssetService {
      */
     @Transactional
     public AssetVersion newDraft(UUID assetId, CurrentUser current) {
-        Asset a = mustFind(assetId);
+        Asset a = findForUpdate(assetId);
         requireOwnerOrAdmin(a, current);
 
         if (versions.findOpenVersion(assetId).isPresent()) {
@@ -178,15 +223,20 @@ public class AssetService {
             copy.setMimeType(original.getMimeType());
             files.save(copy);
         }
+        ruleItems.saveAll(ruleItems.findByAssetVersionIdOrderBySortOrderAscRuleKeyAsc(latest.getId())
+                .stream().map(item -> item.copyTo(v.getId())).toList());
         return v;
     }
 
     /** 归档而非删除：已被下载引用的资产物理删除会让追溯断链。 */
     @Transactional
     public void archive(UUID assetId, boolean archived, CurrentUser current) {
-        Asset a = mustFind(assetId);
+        Asset a = findForUpdate(assetId);
         requireOwnerOrAdmin(a, current);
+        if (a.isArchived() == archived) return;
         a.setArchived(archived);
+        audit.append(current.user().getId(), archived ? "ASSET_ARCHIVE" : "ASSET_RESTORE",
+                "ASSET", assetId, Map.of());
     }
 
     /**
@@ -214,8 +264,36 @@ public class AssetService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "资产不存在"));
     }
 
+    private Asset findForUpdate(UUID assetId) {
+        return assets.findByIdForUpdate(assetId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "资产不存在"));
+    }
+
     public List<AssetVersion> versionsOf(UUID assetId) {
         return versions.findByAssetIdOrderByVersionNoDesc(assetId);
+    }
+
+    record DisplayVersions(AssetVersion shown, List<AssetVersion> visible, boolean canEdit) {}
+
+    DisplayVersions displayVersions(Asset asset, Integer versionNo, CurrentUser current) {
+        boolean canEdit = current.canAuthor() && (asset.getOwnerUserId().equals(current.user().getId())
+                || current.hasRole(User.Role.ADMIN));
+        if (!canEdit && asset.isArchived()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "资产已归档");
+        }
+        List<AssetVersion> visible = versionsOf(asset.getId());
+        if (!canEdit) {
+            visible = visible.stream().filter(v -> v.getStatus() == AssetVersion.Status.PUBLISHED).toList();
+        }
+        AssetVersion latest = visible.isEmpty() ? null : visible.getFirst();
+        AssetVersion shown = versionNo == null
+                ? visible.stream().filter(v -> v.getStatus() == AssetVersion.Status.DRAFT).findFirst().orElse(latest)
+                : visible.stream().filter(v -> v.getVersionNo() == versionNo).findFirst()
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "版本不存在"));
+        if (!canEdit && shown == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "没有可读取的版本");
+        }
+        return new DisplayVersions(shown, visible, canEdit);
     }
 
     void requireReadableVersion(Asset asset, AssetVersion version, CurrentUser current) {
@@ -256,13 +334,24 @@ public class AssetService {
         return s.length() > 80 ? s.substring(0, 80) : s;
     }
 
-    static String sha256(String text) {
+    public static String sha256(String text) {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(d);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static void applyToolMetadata(Asset asset, CreateRequest request) {
+        if (request.compatibleTools() != null) asset.setCompatibleTools(cleanValues(request.compatibleTools()));
+        if (request.recommendedModels() != null) asset.setRecommendedModels(cleanValues(request.recommendedModels()));
+        if (request.usageExample() != null) asset.setUsageExample(request.usageExample());
+    }
+
+    private static String[] cleanValues(String[] values) {
+        return Arrays.stream(values).filter(Objects::nonNull).map(String::strip)
+                .filter(value -> !value.isEmpty()).distinct().toArray(String[]::new);
     }
 
     private static <T> T require(T value, String field) {

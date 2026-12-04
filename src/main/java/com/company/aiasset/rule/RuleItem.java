@@ -1,6 +1,8 @@
 package com.company.aiasset.rule;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -32,7 +34,8 @@ public class RuleItem {
     @Column(nullable = false)
     private RuleLevel level;
 
-    @Column(name = "path_globs", columnDefinition = "TEXT[]")
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "path_globs", nullable = false, columnDefinition = "TEXT[]")
     private String[] pathGlobs = new String[0];
 
     @Column(name = "sort_order", nullable = false)
@@ -44,6 +47,18 @@ public class RuleItem {
     public enum RuleLevel {
         REQUIRED,
         RECOMMENDED
+    }
+
+    public RuleItem copyTo(UUID versionId) {
+        RuleItem copy = new RuleItem();
+        copy.setAssetVersionId(versionId);
+        copy.setRuleKey(ruleKey);
+        copy.setTitle(title);
+        copy.setBody(body);
+        copy.setLevel(level);
+        copy.setPathGlobs(pathGlobs == null ? new String[0] : pathGlobs.clone());
+        copy.setSortOrder(sortOrder);
+        return copy;
     }
 
     // Getters and Setters

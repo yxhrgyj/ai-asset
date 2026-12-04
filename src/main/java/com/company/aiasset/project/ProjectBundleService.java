@@ -98,10 +98,24 @@ public class ProjectBundleService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot snapshot(Project project) {
-        RuleMergeService.MergedRulesResult merged = rules.mergeRulesForProject(project);
+        return snapshot(project, false);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ProjectManifestDto publishedManifest(Project project) {
+        return snapshot(project, true).manifest();
+    }
+
+    private Snapshot snapshot(Project project, boolean publishedOnly) {
+        RuleMergeService.MergedRulesResult merged = publishedOnly ? rules.mergePublishedRulesForProject(project)
+                : rules.mergeRulesForProject(project);
         List<ProjectAsset> bindings = projectAssets.findForProject(project.getId()).stream()
                 .filter(binding -> binding.isEnabled() && !binding.getAsset().isArchived()
                         && binding.getVersion().isProjectConsumable()).toList();
+        if (publishedOnly) {
+            bindings = bindings.stream().filter(binding -> binding.getVersion().getStatus() == AssetVersion.Status.PUBLISHED)
+                    .toList();
+        }
         Set<UUID> assetIds = new HashSet<>();
         merged.sources().forEach(source -> assetIds.add(source.asset().getId()));
         bindings.forEach(binding -> assetIds.add(binding.getAsset().getId()));

@@ -1,5 +1,6 @@
 package com.company.aiasset.project;
 
+import com.company.aiasset.user.User;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
@@ -84,6 +85,10 @@ public class Project {
 
     public UUID getOwnerUserId() {
         return ownerUserId;
+    }
+
+    public boolean isVisibleTo(User user) {
+        return ownerUserId.equals(user.getId()) || (teamId != null && teamId.equals(user.getTeamId()));
     }
 
     public void setOwnerUserId(UUID ownerUserId) {

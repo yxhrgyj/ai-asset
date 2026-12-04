@@ -1,6 +1,5 @@
 package com.company.aiasset.asset;
 
-import com.company.aiasset.project.MergedRuleItemDto;
 import com.company.aiasset.project.ProjectAsset;
 import com.company.aiasset.project.ProjectBundleService;
 import com.company.aiasset.rule.RuleItemDto;
@@ -87,12 +86,7 @@ public class AssetExportCompiler {
         ObjectNode servers = json.createObjectNode();
         boolean hasMcp = false;
         Map<String, LockedAsset> lockedAssets = new LinkedHashMap<>();
-        Set<UUID> renderedVersions = snapshot.rules().dto().rules().stream().map(MergedRuleItemDto::sourceVersionId)
-                .collect(Collectors.toSet());
-        List<AssetVersion> consumed = new ArrayList<>();
-        for (var source : snapshot.rules().sources()) {
-            if (renderedVersions.contains(source.version().getId())) consumed.add(source.version());
-        }
+        List<AssetVersion> consumed = new ArrayList<>(snapshot.rules().usedVersions());
         for (ProjectAsset binding : snapshot.assets()) {
             Asset asset = binding.getAsset();
             AssetVersion version = binding.getVersion();

@@ -29,7 +29,12 @@ public class ApiTokenAuthFilter extends OncePerRequestFilter {
     record TokenDetails(UUID tokenId) {}
 
     static boolean isApiToken(Authentication authentication) {
-        return authentication != null && authentication.getDetails() instanceof TokenDetails;
+        return tokenId(authentication) != null;
+    }
+
+    static UUID tokenId(Authentication authentication) {
+        return authentication != null && authentication.getDetails() instanceof TokenDetails details
+                ? details.tokenId() : null;
     }
 
     @Override

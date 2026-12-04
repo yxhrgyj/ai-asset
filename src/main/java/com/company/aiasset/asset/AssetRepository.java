@@ -125,7 +125,7 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
                        @Param("publishedAssets") boolean publishedAssets,
                        Pageable pageable);
 
-    /** 公开门户只查询有已发布版本且未归档的资产，过滤发生在分页之前。 */
+    /** 取用入口只查询有已发布版本且未归档的资产，过滤发生在分页之前。 */
     @Query(value = """
             SELECT * FROM assets a
             WHERE a.archived = false
@@ -136,12 +136,14 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
               AND (:type IS NULL OR a.type = :type)
               AND (:scope IS NULL OR a.scope = :scope)
               AND (:tag IS NULL OR :tag = ANY(a.tags))
+              AND (:techStack IS NULL OR lower(a.tech_stack) = lower(:techStack))
               AND (
                     :q IS NULL
                  OR a.name %> :q
                  OR a.summary %> :q
                  OR a.name ILIKE '%' || :q || '%'
                  OR a.summary ILIKE '%' || :q || '%'
+                 OR a.slug ILIKE '%' || :q || '%'
               )
             ORDER BY
               CASE WHEN :q IS NULL THEN 0
@@ -150,7 +152,7 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
                           similarity(coalesce(a.summary, ''), :q)
                         )
               END DESC,
-              a.updated_at DESC
+              a.updated_at DESC, a.id ASC
             """,
             countQuery = """
             SELECT count(*) FROM assets a
@@ -162,12 +164,14 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
               AND (:type IS NULL OR a.type = :type)
               AND (:scope IS NULL OR a.scope = :scope)
               AND (:tag IS NULL OR :tag = ANY(a.tags))
+              AND (:techStack IS NULL OR lower(a.tech_stack) = lower(:techStack))
               AND (
                     :q IS NULL
                  OR a.name %> :q
                  OR a.summary %> :q
                  OR a.name ILIKE '%' || :q || '%'
                  OR a.summary ILIKE '%' || :q || '%'
+                 OR a.slug ILIKE '%' || :q || '%'
               )
             """,
             nativeQuery = true)
@@ -175,7 +179,12 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
                                 @Param("type") String type,
                                 @Param("scope") String scope,
                                 @Param("tag") String tag,
+                                @Param("techStack") String techStack,
                                 Pageable pageable);
+
+    default Page<Asset> searchPublished(String query, String type, String scope, String tag, Pageable pageable) {
+        return searchPublished(query, type, scope, tag, null, pageable);
+    }
 
     List<Asset> findByArchivedFalse();
 

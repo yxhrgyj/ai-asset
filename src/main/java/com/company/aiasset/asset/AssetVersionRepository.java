@@ -15,6 +15,8 @@ public interface AssetVersionRepository extends JpaRepository<AssetVersion, UUID
 
     List<AssetVersion> findByAssetIdOrderByVersionNoDesc(UUID assetId);
 
+    Optional<AssetVersion> findByAssetIdAndVersionNoAndStatus(UUID assetId, int versionNo, AssetVersion.Status status);
+
     /**
      * 统计指定状态的版本数量
      */

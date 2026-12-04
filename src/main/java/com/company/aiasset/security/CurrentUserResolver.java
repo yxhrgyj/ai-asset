@@ -33,10 +33,11 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
             // 走到这里说明某个端点漏配了鉴权规则——按未授权处理而非返回 null。
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        if (!ApiTokenAuthFilter.isApiToken(auth)) return new CurrentUser(user);
+        var tokenId = ApiTokenAuthFilter.tokenId(auth);
+        if (tokenId == null) return new CurrentUser(user);
         var scopes = auth.getAuthorities().stream().map(authority -> authority.getAuthority())
                 .filter(value -> value.startsWith("SCOPE_")).map(value -> value.substring("SCOPE_".length()))
                 .collect(Collectors.toUnmodifiableSet());
-        return new CurrentUser(user, true, scopes);
+        return new CurrentUser(user, tokenId, scopes);
     }
 }

@@ -39,13 +39,28 @@ public class RuleMergeService {
 
     public record Source(Asset.Scope scope, Asset asset, AssetVersion version) {}
 
-    public record MergedRulesResult(MergedRulesDto dto, List<Source> sources) {}
+    public record MergedRulesResult(MergedRulesDto dto, List<Source> sources) {
+        public List<AssetVersion> usedVersions() {
+            Set<UUID> included = dto.rules().stream().map(MergedRuleItemDto::sourceVersionId).collect(Collectors.toSet());
+            return sources.stream().map(Source::version).filter(version -> included.contains(version.getId()))
+                    .distinct().toList();
+        }
+    }
 
     @Transactional(readOnly = true)
     public MergedRulesResult mergeRulesForProject(Project project) {
+        return mergeRulesForProject(project, false);
+    }
+
+    @Transactional(readOnly = true)
+    public MergedRulesResult mergePublishedRulesForProject(Project project) {
+        return mergeRulesForProject(project, true);
+    }
+
+    private MergedRulesResult mergeRulesForProject(Project project, boolean publishedOnly) {
         List<Source> sources = new ArrayList<>(collectPublished(Asset.Scope.ORGANIZATION, asset -> true));
         sources.addAll(collectTechStackRules(project.getTechStacks()));
-        sources.addAll(collectProjectRules(project.getId()));
+        sources.addAll(collectProjectRules(project.getId(), publishedOnly));
         sources.sort(Comparator.comparing(Source::scope).thenComparing(source -> source.asset().getSlug()));
 
         List<UUID> versionIds = sources.stream().map(source -> source.version().getId()).distinct().toList();
@@ -86,13 +101,14 @@ public class RuleMergeService {
                 .map(version -> new Source(scope, candidates.get(version.getAssetId()), version)).toList();
     }
 
-    private List<Source> collectProjectRules(UUID projectId) {
+    private List<Source> collectProjectRules(UUID projectId, boolean publishedOnly) {
         List<ProjectRule> bindings = projectRules.findByProjectIdOrderByCreatedAt(projectId).stream()
                 .filter(binding -> Boolean.TRUE.equals(binding.getEnabled())).toList();
         if (bindings.isEmpty()) return List.of();
         Map<UUID, AssetVersion> pinned = versions.findAllById(bindings.stream()
                         .map(ProjectRule::getAssetVersionId).toList()).stream()
                 .filter(AssetVersion::isProjectConsumable)
+                .filter(version -> !publishedOnly || version.getStatus() == AssetVersion.Status.PUBLISHED)
                 .collect(Collectors.toMap(AssetVersion::getId, Function.identity()));
         Map<UUID, Asset> candidates = assets.findAllById(bindings.stream().map(ProjectRule::getAssetId).toList())
                 .stream().filter(asset -> !asset.isArchived() && asset.getType() == Asset.Type.RULE)

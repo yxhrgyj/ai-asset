@@ -415,15 +415,7 @@ public class ProjectController {
 
     // 权限检查
     private boolean canAccessProject(Project project) {
-        var currentUser = authUtil.getCurrentUser();
-        UUID userId = currentUser.getId();
-
-        if (project.getOwnerUserId().equals(userId)) {
-            return true;
-        }
-
-        return project.getTeamId() != null
-                && project.getTeamId().equals(currentUser.getTeamId());
+        return project.isVisibleTo(authUtil.getCurrentUser());
     }
 
     private static boolean isBlank(String value) {

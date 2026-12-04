@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.authorization.AuthorityAuthorizationManager;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
@@ -58,6 +59,7 @@ public class SecurityConfig {
         var assetPublish = sessionOrScope(ASSETS_PUBLISH);
         var assetDetail = AuthorizationManagers.anyOf(assetRead, assetPublish);
         var projectRead = sessionOrScope(PROJECTS_READ);
+        var mcpRead = sessionOrScope(MCP_READ);
         http
             // 必须在鉴权判定之前把会话还原成 Authentication，否则 authenticated() 恒为 false。
             //
@@ -77,6 +79,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers("/api/mcp", "/api/mcp/**").access((authentication, context) -> {
+                    if (!ApiTokenAuthFilter.isApiToken(authentication.get())) {
+                        throw new InsufficientAuthenticationException("MCP 需要个人访问令牌");
+                    }
+                    return mcpRead.check(authentication, context);
+                })
                 .requestMatchers("/api/test-data/**", "/api/admin/**").access(
                         AuthorizationManagers.allOf(sessionOnly, AuthorityAuthorizationManager.hasRole("ADMIN")))
                 .requestMatchers(HttpMethod.GET, ASSET_DETAIL_ROUTES).access(assetDetail)

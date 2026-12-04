@@ -25,9 +25,10 @@ public class ApiTokenService {
     static final String ASSETS_READ = "assets:read";
     static final String ASSETS_PUBLISH = "assets:publish";
     static final String PROJECTS_READ = "projects:read";
+    static final String MCP_READ = "mcp:read";
 
-    private static final List<String> DEFAULT_SCOPES = List.of(ASSETS_READ, PROJECTS_READ, "mcp:read");
-    private static final Set<String> VALID_SCOPES = Set.of(ASSETS_READ, ASSETS_PUBLISH, PROJECTS_READ, "mcp:read");
+    private static final List<String> DEFAULT_SCOPES = List.of(ASSETS_READ, PROJECTS_READ, MCP_READ);
+    private static final Set<String> VALID_SCOPES = Set.of(ASSETS_READ, ASSETS_PUBLISH, PROJECTS_READ, MCP_READ);
     private static final Set<Integer> VALID_DAYS = Set.of(30, 90, 365);
     private static final Pattern FORMAT = Pattern.compile("aia_[A-Za-z0-9_-]{43}");
     private static final Duration USE_INTERVAL = Duration.ofMinutes(5);

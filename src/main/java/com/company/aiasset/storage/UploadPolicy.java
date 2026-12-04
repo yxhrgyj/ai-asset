@@ -133,7 +133,7 @@ public class UploadPolicy {
         }
     }
 
-    static String safePath(String original, int maxDepth) {
+    public static String safePath(String original, int maxDepth) {
         if (original == null || original.isBlank()) throw bad("文件名缺失");
         String path = original.replace('\\', '/');
         if (path.startsWith("/") || path.matches("^[A-Za-z]:.*")) throw bad("路径必须是相对路径：" + original);

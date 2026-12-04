@@ -1,0 +1,20 @@
+{
+  "name": "ai-asset-cli",
+  "version": "0.1.0",
+  "description": "Team AI asset distribution CLI and MCP stdio bridge",
+  "type": "module",
+  "bin": { "ai-asset": "./dist/cli.js" },
+  "files": ["dist/cli.js", "README.md"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc --noEmit && esbuild src/cli.ts --platform=node --target=node20 --format=esm --bundle --outfile=dist/cli.js",
+    "prepack": "npm run build",
+    "test": "npm run build && node --test test/workspace.test.mjs",
+    "test:e2e": "npm run build && node --test test/e2e.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.6.3"
+  }
+}

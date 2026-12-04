@@ -9,8 +9,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/assets")
@@ -40,7 +42,10 @@ public class AssetController {
                                     @RequestParam(required = false) Asset.Type type,
                                     @RequestParam(required = false) Asset.Scope scope,
                                     @RequestParam(required = false) String tag,
+                                    @RequestParam(required = false) @Size(max = 80) String slug,
+                                    @RequestParam(required = false) @Size(max = 100) String techStack,
                                     @RequestParam(required = false, defaultValue = "false") Boolean archived,
+                                    @RequestParam(defaultValue = "false") boolean publishedOnly,
                                     @RequestParam(defaultValue = "0") int page,
                                     @RequestParam(defaultValue = "20") int size,
                                     CurrentUser current) {
@@ -50,20 +55,26 @@ public class AssetController {
         String query = blankToNull(q);
         String label = blankToNull(tag);
         Page<Asset> found;
-        if (current.apiToken() && archived) {
+        if ((current.apiToken() || publishedOnly) && archived) {
             found = Page.empty(paging);
         } else {
             boolean allAssets = !current.apiToken() || (current.canAuthor() && current.hasRole(User.Role.ADMIN));
             UUID ownedAssets = current.apiToken() && current.canAuthor() ? current.user().getId() : null;
-            found = assets.search(query, typeName, scopeName, label, archived, allAssets, ownedAssets,
-                    current.canReadPublishedAssets(), paging);
+            found = assets.search(query, typeName, scopeName, label, blankToNull(slug), blankToNull(techStack), archived,
+                    allAssets, ownedAssets, current.canReadPublishedAssets(), publishedOnly, paging);
         }
 
-        return Map.of(
+        Map<String, Object> result = new LinkedHashMap<>(Map.of(
                 "items", found.getContent().stream().map(AssetDto::of).toList(),
                 "total", found.getTotalElements(),
                 "page", found.getNumber(),
-                "size", found.getSize());
+                "size", found.getSize()));
+        if (publishedOnly) {
+            List<UUID> ids = found.getContent().stream().map(Asset::getId).toList();
+            result.put("latestVersionNos", ids.isEmpty() ? Map.of() : versions.findLatestPublishedForAssets(ids).stream()
+                    .collect(Collectors.toMap(AssetVersion::getAssetId, AssetVersion::getVersionNo)));
+        }
+        return result;
     }
 
     /**

@@ -79,15 +79,20 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
             WHERE a.archived = :archived
               AND (:allAssets OR a.owner_user_id = :ownedAssets OR (:publishedAssets AND EXISTS (
                     SELECT 1 FROM asset_versions v WHERE v.asset_id = a.id AND v.status = 'PUBLISHED')))
+              AND (NOT :publishedOnly OR EXISTS (
+                    SELECT 1 FROM asset_versions v WHERE v.asset_id = a.id AND v.status = 'PUBLISHED'))
               AND (:type     IS NULL OR a.type = :type)
               AND (:scope    IS NULL OR a.scope = :scope)
               AND (:tag      IS NULL OR :tag = ANY(a.tags))
+              AND (:slug     IS NULL OR a.slug = :slug)
+              AND (:techStack IS NULL OR lower(a.tech_stack) = lower(:techStack))
               AND (
                     :q IS NULL
                  OR a.name %> :q
                  OR a.summary %> :q
                  OR a.name    ILIKE '%' || :q || '%'
                  OR a.summary ILIKE '%' || :q || '%'
+                 OR a.slug ILIKE '%' || :q || '%'
               )
             ORDER BY
               CASE WHEN :q IS NULL THEN 0
@@ -96,22 +101,27 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
                           similarity(coalesce(a.summary, ''), :q)
                         )
               END DESC,
-              a.updated_at DESC
+              a.updated_at DESC, a.id ASC
             """,
             countQuery = """
             SELECT count(*) FROM assets a
             WHERE a.archived = :archived
               AND (:allAssets OR a.owner_user_id = :ownedAssets OR (:publishedAssets AND EXISTS (
                     SELECT 1 FROM asset_versions v WHERE v.asset_id = a.id AND v.status = 'PUBLISHED')))
+              AND (NOT :publishedOnly OR EXISTS (
+                    SELECT 1 FROM asset_versions v WHERE v.asset_id = a.id AND v.status = 'PUBLISHED'))
               AND (:type     IS NULL OR a.type = :type)
               AND (:scope    IS NULL OR a.scope = :scope)
               AND (:tag      IS NULL OR :tag = ANY(a.tags))
+              AND (:slug     IS NULL OR a.slug = :slug)
+              AND (:techStack IS NULL OR lower(a.tech_stack) = lower(:techStack))
               AND (
                     :q IS NULL
                  OR a.name %> :q
                  OR a.summary %> :q
                  OR a.name    ILIKE '%' || :q || '%'
                  OR a.summary ILIKE '%' || :q || '%'
+                 OR a.slug ILIKE '%' || :q || '%'
               )
             """,
             nativeQuery = true)
@@ -119,10 +129,13 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
                        @Param("type") String type,
                        @Param("scope") String scope,
                        @Param("tag") String tag,
+                       @Param("slug") String slug,
+                       @Param("techStack") String techStack,
                        @Param("archived") Boolean archived,
                        @Param("allAssets") boolean allAssets,
                        @Param("ownedAssets") UUID ownedAssets,
                        @Param("publishedAssets") boolean publishedAssets,
+                       @Param("publishedOnly") boolean publishedOnly,
                        Pageable pageable);
 
     /** 取用入口只查询有已发布版本且未归档的资产，过滤发生在分页之前。 */

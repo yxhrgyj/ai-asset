@@ -1,6 +1,7 @@
 package com.company.aiasset.project;
 
 import com.company.aiasset.asset.AssetRepository;
+import com.company.aiasset.asset.AssetExportCompiler;
 import com.company.aiasset.asset.AssetVersion;
 import com.company.aiasset.asset.AssetVersionRepository;
 import com.company.aiasset.audit.AuditLogService;
@@ -48,6 +49,8 @@ class ProjectControllerTest {
     private ProjectBundleService bundles;
     @Mock
     private AuditLogService audit;
+    @Mock
+    private AssetExportCompiler exports;
 
     private ProjectController controller;
     private UUID currentUserId;
@@ -76,7 +79,8 @@ class ProjectControllerTest {
                 assetVersionRepository,
                 assets,
                 bundles,
-                audit
+                audit,
+                exports
         );
     }
 

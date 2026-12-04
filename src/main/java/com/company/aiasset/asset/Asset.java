@@ -2,6 +2,7 @@ package com.company.aiasset.asset;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
@@ -15,6 +16,7 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "assets")
+@DynamicUpdate
 public class Asset {
 
     /** 与 assets_type_check 一致。 */

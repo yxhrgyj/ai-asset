@@ -10,6 +10,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "asset_downloads")
 public class AssetDownload {
+    public enum Channel { WEB, CLI, MCP }
 
     @Id
     @GeneratedValue
@@ -28,6 +29,13 @@ public class AssetDownload {
     @Column(name = "downloaded_at", nullable = false, insertable = false, updatable = false)
     private Instant downloadedAt;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Channel channel = Channel.WEB;
+
+    @Column(name = "target_tool")
+    private String targetTool;
+
     public UUID getId() { return id; }
 
     public UUID getAssetId() { return assetId; }
@@ -40,4 +48,10 @@ public class AssetDownload {
     public void setUserId(UUID userId) { this.userId = userId; }
 
     public Instant getDownloadedAt() { return downloadedAt; }
+
+    public Channel getChannel() { return channel; }
+    public void setChannel(Channel channel) { this.channel = channel; }
+
+    public String getTargetTool() { return targetTool; }
+    public void setTargetTool(String targetTool) { this.targetTool = targetTool; }
 }

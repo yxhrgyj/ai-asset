@@ -63,7 +63,7 @@ public class RuleItemController {
     }
 
     private AssetVersion draft(UUID assetId, CurrentUser current) {
-        Asset asset = assets.mustFind(assetId);
+        Asset asset = assets.findForUpdate(assetId);
         assets.requireOwnerOrAdmin(asset, current);
         if (asset.getType() != Asset.Type.RULE) throw bad("仅 RULE 资产支持结构化规则");
         return versions.findOpenVersion(assetId)

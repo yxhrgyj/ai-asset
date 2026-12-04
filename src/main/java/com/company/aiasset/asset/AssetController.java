@@ -41,15 +41,19 @@ public class AssetController {
                                     @RequestParam(required = false) String tag,
                                     @RequestParam(required = false, defaultValue = "false") Boolean archived,
                                     @RequestParam(defaultValue = "0") int page,
-                                    @RequestParam(defaultValue = "20") int size) {
-
-        Page<Asset> found = assets.search(
-                blankToNull(q),
-                type == null ? null : type.name(),
-                scope == null ? null : scope.name(),
-                blankToNull(tag),
-                archived,
-                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
+                                    @RequestParam(defaultValue = "20") int size,
+                                    CurrentUser current) {
+        PageRequest paging = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
+        String typeName = type == null ? null : type.name();
+        String scopeName = scope == null ? null : scope.name();
+        String query = blankToNull(q);
+        String label = blankToNull(tag);
+        Page<Asset> found;
+        if (current.apiToken()) {
+            found = archived ? Page.empty(paging) : assets.searchPublished(query, typeName, scopeName, label, paging);
+        } else {
+            found = assets.search(query, typeName, scopeName, label, archived, paging);
+        }
 
         return Map.of(
                 "items", found.getContent().stream().map(AssetDto::of).toList(),

@@ -197,7 +197,8 @@ class StorageSettingsTest {
 
         // 在当前测试事务内执行流；真实 HTTP 流和已提交配置由浏览器集成验证覆盖。
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        exports.export(asset.getId(), draft.getVersionNo(), new CurrentUser(admin)).getBody().writeTo(out);
+        exports.export(asset.getId(), draft.getVersionNo(), "flat", null, new CurrentUser(admin),
+                new org.springframework.mock.web.MockHttpServletRequest("GET", "/api/assets/export")).getBody().writeTo(out);
         Map<String, String> exported = zipContents(out.toByteArray());
         assertTrue(exported.containsKey("README.md"));
         assertEquals("legacy bytes", exported.get("files/legacy.txt"));

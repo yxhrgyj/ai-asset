@@ -30,6 +30,9 @@ class TestDataSecurityTest {
     @MockBean
     private UserRepository userRepository;
 
+    @MockBean
+    private ApiTokenService apiTokenService;
+
     @Test
     void testDataEndpointsRejectAnonymousRequests() throws Exception {
         mockMvc.perform(post("/api/test-data/clean"))

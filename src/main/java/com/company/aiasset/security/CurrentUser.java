@@ -6,7 +6,10 @@ import com.company.aiasset.user.User;
  * 控制器方法参数，由 CurrentUserResolver 注入。
  * 用类型而非 @AuthenticationPrincipal 是为了让签名自解释。
  */
-public record CurrentUser(User user) {
+public record CurrentUser(User user, boolean apiToken) {
+    public CurrentUser(User user) {
+        this(user, false);
+    }
 
     public boolean hasRole(User.Role role) {
         return user.getRole() == role;

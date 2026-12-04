@@ -31,6 +31,6 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
             // 走到这里说明某个端点漏配了鉴权规则——按未授权处理而非返回 null。
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        return new CurrentUser(user);
+        return new CurrentUser(user, ApiTokenAuthFilter.isApiToken(auth));
     }
 }

@@ -9,4 +9,4 @@ import java.util.UUID;
 public record MergedRuleItemDto(String ruleKey, String title, String body, RuleItem.RuleLevel level,
                                 List<String> pathGlobs, int sortOrder, Asset.Scope sourceScope,
                                 UUID sourceAssetId, String sourceAssetSlug, String sourceAssetName,
-                                int sourceVersionNo, List<Asset.Scope> overriddenScopes) {}
+                                UUID sourceVersionId, int sourceVersionNo, List<Asset.Scope> overriddenScopes) {}

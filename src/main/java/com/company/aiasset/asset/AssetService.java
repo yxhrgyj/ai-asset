@@ -16,6 +16,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -239,9 +241,7 @@ public class AssetService {
                 "ASSET", assetId, Map.of());
     }
 
-    /**
-     * 记录资产下载。下载次数 +1，并记录审计日志。
-     */
+    /** 兼容网页在成功取用后主动提交下载记录的接口。 */
     @Transactional
     public void recordDownload(UUID assetId, UUID versionId, CurrentUser current) {
         Asset a = mustFind(assetId);
@@ -250,12 +250,30 @@ public class AssetService {
                 : versions.findById(versionId).orElseThrow(() -> bad("版本不存在"));
         requireReadableVersion(a, version, current);
         if (a.isArchived() || version.getStatus() != AssetVersion.Status.PUBLISHED) return;
-        a.setDownloadCount(a.getDownloadCount() + 1);
+        addDownload(version, current.user().getId(), AssetDownload.Channel.WEB, null);
+    }
 
+    @Transactional
+    public void recordExportDownloads(List<AssetVersion> exported, UUID actor, AssetDownload.Channel channel,
+                                      String targetTool) {
+        var recorded = new HashSet<UUID>();
+        // 多项目套件可能共享资产，保持加锁顺序一致。
+        List<AssetVersion> ordered = exported.stream().filter(AssetVersion::isProjectConsumable)
+                .sorted(Comparator.comparing(AssetVersion::getAssetId).thenComparingInt(AssetVersion::getVersionNo))
+                .toList();
+        for (AssetVersion version : ordered) {
+            if (recorded.add(version.getId())) addDownload(version, actor, channel, targetTool);
+        }
+    }
+
+    private void addDownload(AssetVersion version, UUID actor, AssetDownload.Channel channel, String targetTool) {
+        if (assets.incrementDownloadCount(version.getAssetId()) == 0) return;
         AssetDownload record = new AssetDownload();
-        record.setAssetId(assetId);
+        record.setAssetId(version.getAssetId());
         record.setVersionId(version.getId());
-        record.setUserId(current.user().getId());
+        record.setUserId(actor);
+        record.setChannel(channel);
+        record.setTargetTool(targetTool);
         downloads.save(record);
     }
 
@@ -264,7 +282,7 @@ public class AssetService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "资产不存在"));
     }
 
-    private Asset findForUpdate(UUID assetId) {
+    Asset findForUpdate(UUID assetId) {
         return assets.findByIdForUpdate(assetId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "资产不存在"));
     }
@@ -276,9 +294,10 @@ public class AssetService {
     record DisplayVersions(AssetVersion shown, List<AssetVersion> visible, boolean canEdit) {}
 
     DisplayVersions displayVersions(Asset asset, Integer versionNo, CurrentUser current) {
-        boolean canEdit = current.canAuthor() && (asset.getOwnerUserId().equals(current.user().getId())
+        boolean canEdit = !current.apiToken() && current.canAuthor() && (asset.getOwnerUserId().equals(current.user().getId())
                 || current.hasRole(User.Role.ADMIN));
         if (!canEdit && asset.isArchived()) {
+            if (current.apiToken()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "资产不存在");
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "资产已归档");
         }
         List<AssetVersion> visible = versionsOf(asset.getId());
@@ -301,6 +320,9 @@ public class AssetService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "版本不存在");
         }
         if (asset.isArchived() || version.getStatus() != AssetVersion.Status.PUBLISHED) {
+            if (current.apiToken()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "没有可读取的已发布版本");
+            }
             requireOwnerOrAdmin(asset, current);
         }
     }

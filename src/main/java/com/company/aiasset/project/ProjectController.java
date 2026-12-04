@@ -1,17 +1,23 @@
 package com.company.aiasset.project;
 
 import com.company.aiasset.asset.Asset;
+import com.company.aiasset.asset.AssetExportCompiler;
 import com.company.aiasset.asset.AssetRepository;
 import com.company.aiasset.asset.AssetVersion;
 import com.company.aiasset.asset.AssetVersionRepository;
 import com.company.aiasset.audit.AuditLogService;
 import com.company.aiasset.security.AuthUtil;
+import com.company.aiasset.security.CurrentUser;
 import com.company.aiasset.rule.RuleMergeService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -31,6 +37,7 @@ public class ProjectController {
     private final AssetRepository assets;
     private final ProjectBundleService bundles;
     private final AuditLogService audit;
+    private final AssetExportCompiler exports;
 
     public ProjectController(
             ProjectRepository projectRepository,
@@ -40,7 +47,8 @@ public class ProjectController {
             AssetVersionRepository assetVersionRepository,
             AssetRepository assets,
             ProjectBundleService bundles,
-            AuditLogService audit
+            AuditLogService audit,
+            AssetExportCompiler exports
     ) {
         this.projectRepository = projectRepository;
         this.projectRuleRepository = projectRuleRepository;
@@ -50,6 +58,7 @@ public class ProjectController {
         this.assets = assets;
         this.bundles = bundles;
         this.audit = audit;
+        this.exports = exports;
     }
 
     /**
@@ -377,6 +386,15 @@ public class ProjectController {
     @GetMapping("/{id}/manifest")
     public ProjectManifestDto manifest(@PathVariable UUID id) {
         return bundles.snapshot(readableProject(id)).manifest();
+    }
+
+    @GetMapping("/{id}/bundle")
+    public ResponseEntity<StreamingResponseBody> bundle(@PathVariable UUID id,
+                                                        @RequestParam(required = false) String target,
+                                                        CurrentUser current, HttpServletRequest request) {
+        ProjectBundleService.Snapshot snapshot = bundles.snapshot(readableProject(id));
+        String server = ServletUriComponentsBuilder.fromContextPath(request).toUriString();
+        return exports.project(snapshot, target, server, current, HttpMethod.GET.matches(request.getMethod()));
     }
 
     private Project readableProject(UUID id) {

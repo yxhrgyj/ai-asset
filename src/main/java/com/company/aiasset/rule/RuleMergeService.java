@@ -118,7 +118,8 @@ public class RuleMergeService {
         RuleItemDto item = RuleItemDto.of(entity);
         return new MergedRuleItemDto(item.ruleKey(), item.title(), item.body(), item.level(), item.pathGlobs(),
                 item.sortOrder(), source.scope(), source.asset().getId(), source.asset().getSlug(),
-                source.asset().getName(), source.version().getVersionNo(), List.copyOf(overridden));
+                source.asset().getName(), source.version().getId(), source.version().getVersionNo(),
+                List.copyOf(overridden));
     }
 
     private static String normalize(String stack) {

@@ -41,10 +41,12 @@ public class AssetService {
     private final RuleItemRepository ruleItems;
     private final ProjectAssetRepository projectAssets;
     private final AuditLogService audit;
+    private final AssetSecurityScanner scanner;
 
     public AssetService(AssetRepository assets, AssetVersionRepository versions,
                         AssetDownloadRepository downloads, AssetFileRepository files,
-                        RuleItemRepository ruleItems, ProjectAssetRepository projectAssets, AuditLogService audit) {
+                        RuleItemRepository ruleItems, ProjectAssetRepository projectAssets, AuditLogService audit,
+                        AssetSecurityScanner scanner) {
         this.assets = assets;
         this.versions = versions;
         this.downloads = downloads;
@@ -52,6 +54,7 @@ public class AssetService {
         this.ruleItems = ruleItems;
         this.projectAssets = projectAssets;
         this.audit = audit;
+        this.scanner = scanner;
     }
 
     public record CreateRequest(Asset.Type type,
@@ -155,7 +158,7 @@ public class AssetService {
      * 发布当前草稿。content_hash 覆盖正文、附件清单和结构化规则，
      * asset_versions_published_needs_hash 要求它非空。
      */
-    @Transactional
+    @Transactional(noRollbackFor = AssetSecurityScanner.Blocked.class)
     public AssetVersion publish(UUID assetId, CurrentUser current) {
         Asset a = findForUpdate(assetId);
         requireOwnerOrAdmin(a, current);
@@ -169,6 +172,7 @@ public class AssetService {
         if ((v.getBody() == null || v.getBody().isBlank()) && attachments.isEmpty() && !hasRules) {
             throw bad("请先保存正文或上传附件，再发布资产");
         }
+        scanner.record(v, scanner.scan(v, rules, attachments), current, true);
         v.setStatus(AssetVersion.Status.PUBLISHED);
         StringBuilder content = new StringBuilder(v.getBody() == null ? "" : v.getBody());
         for (AssetFile file : attachments) {
@@ -190,6 +194,16 @@ public class AssetService {
         audit.append(current.user().getId(), "ASSET_PUBLISH", "ASSET", assetId,
                 Map.of("assetVersionId", v.getId(), "versionNo", v.getVersionNo(), "contentHash", v.getContentHash()));
         return v;
+    }
+
+    @Transactional
+    public AssetSecurityScanner.Report scanDraft(UUID assetId, CurrentUser current) {
+        requireOwnerOrAdmin(findForUpdate(assetId), current);
+        AssetVersion draft = versions.findOpenVersion(assetId).orElseThrow(() -> bad("没有可扫描的草稿"));
+        var report = scanner.scan(draft, ruleItems.findByAssetVersionIdOrderBySortOrderAscRuleKeyAsc(draft.getId()),
+                files.findByAssetVersionIdOrderByRelativePath(draft.getId()));
+        scanner.record(draft, report, current, false);
+        return report;
     }
 
     /**

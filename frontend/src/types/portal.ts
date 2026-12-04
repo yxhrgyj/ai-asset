@@ -23,6 +23,8 @@ export interface AssetSummary {
   downloadCount: number
   publishedAt: string | null
   updatedAt: string | null
+  compatibleTools?: string[]
+  usageExample?: string | null
 }
 
 export interface PublishedVersion {

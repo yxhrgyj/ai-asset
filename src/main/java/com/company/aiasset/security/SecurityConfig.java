@@ -79,6 +79,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/assets/{id}/diff", "/api/assets/{id}/feedbacks",
+                        "/api/assets/{id}/security-scan").permitAll()
                 .requestMatchers("/api/mcp", "/api/mcp/**").access((authentication, context) -> {
                     if (!ApiTokenAuthFilter.isApiToken(authentication.get())) {
                         throw new InsufficientAuthenticationException("MCP 需要个人访问令牌");
@@ -93,7 +95,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.HEAD, "/api/assets/{id}/export").access(assetRead)
                 .requestMatchers(HttpMethod.POST, "/api/assets", "/api/assets/{id}/versions",
                         "/api/assets/{id}/publish", "/api/assets/{id}/files",
-                        "/api/assets/{id}/draft/parse-rules").access(assetPublish)
+                        "/api/assets/{id}/draft/parse-rules", "/api/assets/{id}/draft/scan").access(assetPublish)
                 .requestMatchers(HttpMethod.PATCH, "/api/assets/{id}").access(assetPublish)
                 .requestMatchers(HttpMethod.PUT, "/api/assets/{id}/draft",
                         "/api/assets/{id}/draft/rule-items").access(assetPublish)

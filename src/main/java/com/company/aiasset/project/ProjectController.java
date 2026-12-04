@@ -331,13 +331,16 @@ public class ProjectController {
      * 下载项目合并规则为 Markdown 格式
      */
     @GetMapping("/{id}/merged-rules/markdown")
-    public ResponseEntity<String> getMergedRulesMarkdown(@PathVariable UUID id) {
-        RuleMergeService.MergedRulesResult result = ruleMergeService.mergeRulesForProject(readableProject(id));
-        String markdown = ruleMergeService.exportToMarkdown(result);
+    public ResponseEntity<String> getMergedRulesMarkdown(@PathVariable UUID id,
+                                                          @RequestParam(required = false) String target) {
+        Project project = readableProject(id);
+        boolean trae = "trae".equals(target);
+        String markdown = trae ? bundles.snapshot(project).traeRulesMarkdown()
+                : ruleMergeService.exportToMarkdown(ruleMergeService.mergeRulesForProject(project));
 
         return ResponseEntity.ok()
                 .header("Content-Type", "text/markdown; charset=utf-8")
-                .header("Content-Disposition", "attachment; filename=\"rules-" + id + ".md\"")
+                .header("Content-Disposition", "attachment; filename=\"" + (trae ? "project_rules" : "rules-" + id) + ".md\"")
                 .body(markdown);
     }
 

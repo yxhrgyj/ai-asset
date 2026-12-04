@@ -17,17 +17,17 @@
 
     <section class="portal-about-grid">
       <article><span class="portal-about-number">01</span><h2>沉淀</h2><p>把工作中反复出现、已经得到验证的方法整理成可维护的资产。</p></article>
-      <article><span class="portal-about-number">02</span><h2>审阅</h2><p>通过版本和发布流程，让公开内容有明确的责任边界与变更记录。</p></article>
+      <article><span class="portal-about-number">02</span><h2>发布</h2><p>发布时记录版本与安全扫描结果，保留内容的变更记录。</p></article>
       <article><span class="portal-about-number">03</span><h2>复用</h2><p>从公开目录快速找到合适的起点，登录后将对应版本导出到自己的工作流。</p></article>
     </section>
 
     <section class="portal-lifecycle">
       <div><span class="portal-side-label">ASSET LIFECYCLE</span><h2>一项资产如何进入目录</h2></div>
       <div class="portal-lifecycle-line">
-        <div><strong>草稿</strong><span>作者整理内容</span></div><i aria-hidden="true">→</i>
-        <div><strong>审阅</strong><span>团队确认可用</span></div><i aria-hidden="true">→</i>
-        <div><strong>发布</strong><span>进入公开目录</span></div><i aria-hidden="true">→</i>
-        <div><strong>取用</strong><span>导出到工作流</span></div>
+        <div><strong>沉淀</strong><span>作者整理内容</span></div><i aria-hidden="true">→</i>
+        <div><strong>发布</strong><span>固定可用版本</span></div><i aria-hidden="true">→</i>
+        <div><strong>TRAE 直连与同步</strong><span>在工作区使用资产</span></div><i aria-hidden="true">→</i>
+        <div><strong>反馈迭代</strong><span>持续更新资产</span></div>
       </div>
     </section>
   </div>

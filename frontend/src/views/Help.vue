@@ -18,6 +18,20 @@
       </ol>
     </section>
 
+    <section class="trae-panel">
+      <h2>在 TRAE 中取用资产</h2>
+      <ol>
+        <li>使用 Node.js 20 或更新版本。拿到平台提供的 CLI 包后运行 <code>npm install -g ./ai-asset-cli-0.1.0.tgz</code>。</li>
+        <li>在<RouterLink to="/admin/tokens">个人访问令牌</RouterLink>创建令牌，复制 CLI 登录命令。同步项目需要项目读取权限。</li>
+        <li>将 MCP 配置写入仓库下的 <code>.trae/mcp.json</code>，将占位符替换为具有 MCP 读取权限的令牌。</li>
+      </ol>
+      <pre>{{ config }}</pre>
+      <button class="portal-button portal-button-quiet" @click="copy">复制 MCP 配置模板</button>
+      <p v-if="notice" role="status">{{ notice }}</p>
+      <pre>ai-asset sync --project PROJECT_SLUG
+ai-asset check --strict</pre>
+      <p>也可在项目详情导出 TRAE Bundle，将包内文件解压到项目根目录。</p>
+    </section>
     <section class="portal-faq-section">
       <div class="portal-section-heading"><div><span class="portal-side-label">FAQ</span><h2>常见问题</h2></div><RouterLink to="/assets-public" class="portal-text-link">去资产库 <span aria-hidden="true">→</span></RouterLink></div>
       <div class="portal-faq-list">
@@ -32,4 +46,12 @@
 
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
+import { ref } from 'vue'
+import { copyText, mcpConfig } from '../lib/trae'
+const config = mcpConfig(window.location.origin, 'YOUR_PAT')
+const notice = ref('')
+async function copy() {
+  try { await copyText(config); notice.value = '已复制 MCP 配置模板' }
+  catch (err) { notice.value = err instanceof Error ? err.message : '复制失败' }
+}
 </script>

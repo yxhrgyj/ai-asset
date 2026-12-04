@@ -24,7 +24,9 @@ public final class PortalDto {
             String techStack,
             int downloadCount,
             Instant publishedAt,
-            Instant updatedAt
+            Instant updatedAt,
+            List<String> compatibleTools,
+            String usageExample
     ) {
         public static AssetSummary of(Asset asset, AssetVersion published) {
             Instant publishedAt = published.getPublishedAt() != null
@@ -42,7 +44,7 @@ public final class PortalDto {
                     asset.getTechStack(),
                     asset.getDownloadCount(),
                     publishedAt,
-                    asset.getUpdatedAt());
+                    asset.getUpdatedAt(), List.of(asset.getCompatibleTools()), asset.getUsageExample());
         }
     }
 

@@ -8,6 +8,8 @@ export interface Asset {
   name: string
   slug: string
   summary?: string
+  compatibleTools?: string[]
+  usageExample?: string
   category?: string
   tags: string[]
   scope: AssetScope
@@ -68,6 +70,8 @@ export interface CreateAssetRequest {
   name: string
   slug: string
   summary?: string
+  compatibleTools?: string[]
+  usageExample?: string
   category?: string
   tags?: string[]
   scope?: AssetScope
@@ -86,7 +90,7 @@ async function responseError(res: Response): Promise<Error> {
   const text = await res.text()
   try {
     const body = JSON.parse(text)
-    return new Error(body.message || body.detail || body.error || `HTTP ${res.status}`)
+    return Object.assign(new Error(body.message || body.detail || body.error || `HTTP ${res.status}`), { status: res.status, payload: body })
   } catch {
     return new Error(text || `HTTP ${res.status}`)
   }
@@ -120,6 +124,7 @@ export const assetApi = {
     scope?: AssetScope
     tag?: string
     archived?: boolean
+    publishedOnly?: boolean
     page?: number
     size?: number
   }): Promise<ListResponse> => {
@@ -129,6 +134,7 @@ export const assetApi = {
     if (params?.scope) searchParams.append('scope', params.scope)
     if (params?.tag) searchParams.append('tag', params.tag)
     if (params?.archived !== undefined) searchParams.append('archived', params.archived.toString())
+    if (params?.publishedOnly) searchParams.append('publishedOnly', 'true')
     if (params?.page !== undefined) searchParams.append('page', params.page.toString())
     if (params?.size !== undefined) searchParams.append('size', params.size.toString())
 

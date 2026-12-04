@@ -17,6 +17,12 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/assets")
 public class AssetController {
+    @ExceptionHandler(AssetSecurityScanner.Blocked.class)
+    public ResponseEntity<Map<String, Object>> blocked(AssetSecurityScanner.Blocked error) {
+        return ResponseEntity.unprocessableEntity().body(Map.of("message", error.getMessage(),
+                "result", error.report().result(), "findings", error.report().findings()));
+    }
+
 
     private final AssetService service;
     private final AssetRepository assets;

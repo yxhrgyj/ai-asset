@@ -47,6 +47,10 @@ export interface MergedRulesResult {
 }
 
 export interface MergedRuleItem {
+  sourceScope: 'ORGANIZATION' | 'TECH_STACK' | 'PROJECT'
+  sourceAssetName: string
+  sourceVersionNo: number
+  overriddenScopes: ('ORGANIZATION' | 'TECH_STACK' | 'PROJECT')[]
   ruleKey: string
   title: string
   body: string

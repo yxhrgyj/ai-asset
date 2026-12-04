@@ -20,6 +20,8 @@
       </div>
     </div>
 
+    <ProjectAssetSuite :key="project.id" :project-id="project.id" :slug="project.slug"
+      :owner="project.ownerUserId === auth.user?.id" @upgraded="refreshAfterUpgrade" />
     <div class="tabs">
       <button
         :class="['tab', { active: activeTab === 'rules' }]"
@@ -50,7 +52,7 @@
           </div>
         </div>
         <button class="btn-primary" @click="downloadRules" :disabled="!mergedRules || mergedRules.mergedCount === 0">
-          下载为 Markdown
+          导出 TRAE 规则 Markdown
         </button>
       </div>
 
@@ -64,6 +66,8 @@
             <span :class="['rule-level', rule.level.toLowerCase()]">
               {{ rule.level === 'REQUIRED' ? '必须' : '建议' }}
             </span>
+            <span v-if="rule.sourceScope" class="trae-chip">{{ formatScope(rule.sourceScope) }} · {{ rule.sourceAssetName }} v{{ rule.sourceVersionNo }}</span>
+            <span v-if="rule.overriddenScopes?.length" class="trae-chip">覆盖 {{ rule.overriddenScopes.map(formatScope).join('、') }}</span>
           </div>
           <h3 class="rule-title">{{ rule.title }}</h3>
           <div class="rule-body markdown-content">{{ rule.body }}</div>
@@ -81,7 +85,7 @@
         <p class="section-description">
           为项目添加规则资产。这些规则优先级最高，会覆盖组织级与技术栈级的同名规则。
         </p>
-        <button class="btn-primary" @click="showAddRuleDialog = true">
+        <button v-if="project.ownerUserId === auth.user?.id" class="btn-primary" @click="showAddRuleDialog = true">
           添加规则
         </button>
       </div>
@@ -95,7 +99,7 @@
             <span class="rule-version-id">{{ rule.assetVersionId }}</span>
             <span class="rule-added-at">添加于 {{ formatDate(rule.createdAt) }}</span>
           </div>
-          <button class="btn-text btn-sm" @click="removeRule(rule.assetVersionId)">移除</button>
+          <button v-if="project.ownerUserId === auth.user?.id" class="btn-text btn-sm" @click="removeRule(rule.assetVersionId)">移除</button>
         </div>
       </div>
     </div>
@@ -139,9 +143,13 @@ import { useRoute } from 'vue-router'
 import { projectsApi, type Project, type ProjectRule, type MergedRulesResult } from '../api/projects'
 import { assetApi, type AssetScope } from '../api/asset'
 import MainLayout from '../components/MainLayout.vue'
+import ProjectAssetSuite from '../components/ProjectAssetSuite.vue'
+import { useAuthStore } from '../stores/auth'
+import { downloadFile } from '../lib/trae'
 import { useDialog } from '../composables/useDialog'
 
 const route = useRoute()
+const auth = useAuthStore()
 const projectId = route.params.id as string
 const { alert, confirm } = useDialog()
 
@@ -245,31 +253,17 @@ async function removeRule(assetVersionId: string) {
   }
 }
 
-function downloadRules() {
-  if (!mergedRules.value || !project.value) return
-
-  let markdown = `# ${project.value.name} - 合并规则\n\n`
-  markdown += `> 合并统计：组织级 ${mergedRules.value.orgCount} 条，`
-  markdown += `技术栈级 ${mergedRules.value.techStackCount} 条，`
-  markdown += `项目级 ${mergedRules.value.projectCount} 条，`
-  markdown += `合并后 ${mergedRules.value.mergedCount} 条\n\n`
-
-  for (const rule of mergedRules.value.rules) {
-    markdown += `## ${rule.title}\n\n`
-    markdown += `- **级别**: ${rule.level === 'REQUIRED' ? '必须' : '建议'}\n`
-    if (rule.pathGlobs.length > 0) {
-      markdown += `- **适用路径**: ${rule.pathGlobs.map(g => `\`${g}\``).join(', ')}\n`
-    }
-    markdown += `\n${rule.body}\n\n`
+async function downloadRules() {
+  try {
+    await downloadFile('/api/projects/' + projectId + '/merged-rules/markdown?target=trae', 'project_rules.md')
+  } catch (err) {
+    await alert({ message: getErrorMessage(err, '规则导出失败'), type: 'error' })
   }
+}
 
-  const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${project.value.slug}-rules.md`
-  a.click()
-  URL.revokeObjectURL(url)
+async function refreshAfterUpgrade() {
+  try { await refreshRules() }
+  catch (err) { await alert({ message: getErrorMessage(err, '规则刷新失败'), type: 'error' }) }
 }
 
 function formatScope(scope: AssetScope): string {

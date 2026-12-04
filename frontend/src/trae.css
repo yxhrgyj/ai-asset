@@ -1,0 +1,20 @@
+.trae-panel { min-width: 0; padding: clamp(14px, 3vw, 24px); margin-block: 16px; border: 1px solid var(--border-color, #dbe5e8); border-radius: 12px; background: var(--card-bg, #fff); color: var(--text-primary, #152937); overflow-wrap: anywhere; }
+.trae-panel h2 { margin: 0 0 12px; font-size: 1.2rem; }
+.trae-panel h3 { margin: 0 0 8px; font-size: 1rem; }
+.trae-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.trae-panel label { display: grid; gap: 5px; min-width: 0; }
+.trae-panel input:not([type=checkbox]), .trae-panel select, .trae-panel textarea { min-width: 0; width: 100%; max-width: 100%; padding: 8px 10px; border: 1px solid #c9d7df; border-radius: 6px; color: inherit; background: #fff; font: inherit; }
+.trae-panel pre, .trae-code { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; background: #eff5f8; color: #1a343f; padding: 10px; border-radius: 6px; }
+.trae-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.trae-list { list-style: none; padding: 0; margin-block: 10px; }
+.trae-list > li { padding-block: 10px; border-top: 1px solid #dbe5e8; }
+.trae-message { margin-block: 8px; color: #245a70; overflow-wrap: anywhere; }
+.trae-error { margin-block: 8px; color: #a3272c; overflow-wrap: anywhere; }
+.trae-chip { display: inline-block; margin: 2px 5px 2px 0; padding: 2px 8px; border-radius: 5px; background: #eaf3f7; color: #214c62; font-size: .82rem; }
+.trae-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(720px, 100%); max-width: 100%; height: 100%; max-height: 100%; border: 0; padding: 0; overflow: auto; background: #fff; color: #17323d; }
+.trae-drawer::backdrop { background: #11283375; }
+.trae-drawer .trae-panel { margin: 0; border-radius: 0; min-height: 100%; }
+.trae-diff-line { display: block; padding-inline: 6px; }
+.trae-diff-line.add { background: #e3f4e8; color: #174c30; }
+.trae-diff-line.remove { background: #fae7e7; color: #7b2222; }
+.trae-panel button:focus-visible, .trae-panel a:focus-visible { outline: 2px solid #137da2; outline-offset: 3px; }

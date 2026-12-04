@@ -148,6 +148,14 @@ public class UploadPolicy {
         return String.join("/", parts);
     }
 
+    public static boolean isTextPath(String path) {
+        try {
+            return TEXTUAL.contains(extensionOf(path));
+        } catch (ResponseStatusException invalid) {
+            return false;
+        }
+    }
+
     static String extensionOf(String path) {
         String name = path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
         if (name.equals("env.example")) return name;

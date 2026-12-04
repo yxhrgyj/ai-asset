@@ -44,6 +44,36 @@
           <div><UsersRound :size="16" aria-hidden="true" /><span>团队数量</span><strong class="metric-value">{{ formatNumber(teamCount) }}</strong></div>
         </section>
 
+        <div v-if="governance" class="trae-grid">
+          <section class="trae-panel">
+            <h2>取用渠道</h2>
+            <ul class="trae-list">
+              <li v-for="channel in governance.channels" :key="channel.channel">
+                <strong>{{ channelLabels[channel.channel] }}</strong> · {{ formatNumber(channel.count) }} 次
+                <meter class="channel-meter" min="0" :max="channelTotal || 1" :value="channel.count"
+                  :aria-label="channelLabels[channel.channel] + '取用占比'"></meter>
+                <small>{{ channelTotal ? (channel.count / channelTotal * 100).toFixed(1) : '0' }}%</small>
+              </li>
+            </ul>
+          </section>
+          <section class="trae-panel">
+            <h2>项目基线健康度</h2>
+            <p>已关联项目 <strong>{{ governance.projects.linkedProjects }}</strong></p>
+            <p>有规则或技能可升级的项目 <strong>{{ governance.projects.outdatedProjects }}</strong></p>
+            <RouterLink to="/admin/projects">查看项目</RouterLink>
+          </section>
+          <section class="trae-panel">
+            <h2>待处理的失效上报 · {{ governance.pendingCount }}</h2>
+            <p v-if="!governance.reports.length">暂无待处理上报。</p>
+            <ul v-else class="trae-list">
+              <li v-for="report in governance.reports" :key="report.id">
+                <RouterLink :to="'/admin/assets/' + report.assetId">{{ report.assetName }}</RouterLink>
+                <p>{{ report.content }}</p>
+                <button class="btn-secondary" :disabled="loading || resolving" @click="resolveReport(report.assetId, report.id)">标记已处理</button>
+              </li>
+            </ul>
+          </section>
+        </div>
         <section class="workbench-section" aria-labelledby="popular-title">
           <div class="section-heading"><h2 id="popular-title">热门资产</h2><span>近 30 天下载排行</span></div>
           <div v-if="!popularAssets.length" class="workbench-empty">近 30 天暂无下载记录</div>
@@ -102,6 +132,7 @@ import { statisticsApi, type OverviewStats, type PopularAsset, type ActiveUser, 
 import { teamApi } from '../api/team'
 import { useAuthStore } from '../stores/auth'
 import MainLayout from '../components/MainLayout.vue'
+import { governanceApi, type Governance } from '../api/governance'
 
 const auth = useAuthStore()
 const loading = ref(false)
@@ -112,6 +143,16 @@ const teamCount = ref(0)
 const popularAssets = ref<PopularAsset[]>([])
 const activeUsers = ref<ActiveUser[]>([])
 const recentDownloads = ref<DownloadRecord[]>([])
+const governance = ref<Governance>()
+const resolving = ref(false)
+const channelLabels = { WEB: 'Web 下载', CLI: 'CLI 同步', MCP: 'TRAE MCP 调用' }
+const channelTotal = computed(() => governance.value?.channels.reduce((total, row) => total + row.count, 0) || 0)
+async function resolveReport(assetId: string, reportId: string) {
+  resolving.value = true
+  try { await governanceApi.resolve(assetId, reportId); await loadData() }
+  catch (err) { error.value = err instanceof Error ? err.message : '上报处理失败' }
+  finally { resolving.value = false }
+}
 const actions = computed(() => [
   { to: '/admin/assets', label: '资产库', icon: Library, tone: 'blue' },
   { to: '/admin/projects', label: '项目管理', icon: FolderKanban, tone: 'cyan' },
@@ -130,18 +171,19 @@ async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const [overviewData, popularData, activeData, downloadsData, teams] = await Promise.all([
+    const [overviewData, popularData, activeData, downloadsData, teams, nextGovernance] = await Promise.all([
       statisticsApi.getOverview(),
       statisticsApi.getPopularAssets(),
       statisticsApi.getActiveUsers(),
       statisticsApi.getRecentDownloads(),
-      teamApi.list()
+      teamApi.list(), governanceApi.stats()
     ])
     overview.value = overviewData
     popularAssets.value = popularData
     activeUsers.value = activeData
     recentDownloads.value = downloadsData
     teamCount.value = teams.length
+    governance.value = nextGovernance
     updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
   } catch {
     error.value = overview.value ? '统计更新失败，当前显示上次成功加载的数据。' : '工作台数据加载失败，请稍后重试。'

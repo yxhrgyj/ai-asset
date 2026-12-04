@@ -1,6 +1,7 @@
 package com.company.aiasset.statistics;
 
 import org.springframework.web.bind.annotation.*;
+import com.company.aiasset.security.CurrentUser;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -55,6 +56,18 @@ public class StatisticsController {
             long totalDownloads,
             long totalUsers
     ) {}
+
+    @GetMapping("/governance")
+    public Governance governance(CurrentUser current) {
+        return service.governance(current);
+    }
+
+    public record Governance(List<ChannelCount> channels, ProjectHealth projects,
+                             long pendingCount, List<PendingReport> reports) {}
+    public record ChannelCount(String channel, long count) {}
+    public record ProjectHealth(long linkedProjects, long outdatedProjects) {}
+    public record PendingReport(java.util.UUID id, java.util.UUID assetId, String assetName, String content,
+                                Instant createdAt, @com.fasterxml.jackson.annotation.JsonIgnore long total) {}
 
     public record PopularAssetStats(
             String id,

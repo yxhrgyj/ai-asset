@@ -100,15 +100,41 @@
         </select>
       </div>
 
+      <div class="trae-actions">
+        <button v-if="asset.type === 'RULE'" class="btn-secondary" :aria-pressed="rulesOpen" @click="rulesOpen = !rulesOpen">结构化规则条目</button>
+        <button v-if="detail?.canEdit && isDraft" class="btn-secondary" @click="previewScan" :disabled="scanning">预览安全扫描</button>
+        <button v-if="detail && detail.versions.length > 1" class="btn-secondary" @click="diffDrawer?.open(undefined, currentVersion?.versionNo)">版本对比</button>
+      </div>
+      <p v-if="scanError" class="trae-error" role="alert">{{ scanError }}</p>
+      <SecurityFindings :scan="scanResult" />
+      <AssetDiffDrawer v-if="detail" ref="diffDrawer" :asset-id="asset.id" :versions="detail.versions.map(v => v.versionNo)" />
+      <RuleItemsEditor v-if="asset.type === 'RULE' && currentVersion" v-show="rulesOpen" :key="currentVersion.id"
+        :asset-id="asset.id" :version="currentVersion.versionNo" :editable="!!detail?.canEdit && isDraft"
+        @saved="ruleCount = $event" />
+      <AssetFeedbackPanel v-if="currentVersion?.status === 'PUBLISHED'" :asset-id="asset.id" :version="currentVersion.versionNo"
+        :can-resolve="!!detail?.canEdit" />
+      <section class="trae-panel" v-if="detail?.canEdit || asset.compatibleTools?.length || asset.usageExample">
+        <h2>兼容工具与使用示例</h2>
+        <form v-if="detail?.canEdit" @submit.prevent="saveCompatibility">
+          <label>兼容工具（逗号分隔）<input v-model="toolInput" placeholder="trae, cursor"></label>
+          <label>使用示例<textarea v-model="sampleInput" rows="3"></textarea></label>
+          <button class="btn-secondary" :disabled="savingCompatibility">保存工具与示例</button>
+          <p v-if="metadataMessage" role="status">{{ metadataMessage }}</p>
+        </form>
+        <template v-else>
+          <span v-for="tool in asset.compatibleTools" :key="tool" class="trae-chip">{{ tool }}</span>
+          <pre v-if="asset.usageExample">{{ asset.usageExample }}</pre>
+        </template>
+      </section>
       <!-- 内容预览 -->
-      <div v-if="detail?.body" class="content-preview">
+      <div v-if="detail?.body && !rulesOpen" class="content-preview">
         <div class="content-header">
           <h2 class="content-title">内容</h2>
         </div>
         <div class="markdown-body" v-html="renderedBody"></div>
       </div>
 
-      <div v-else class="empty-content">
+      <div v-else-if="!rulesOpen" class="empty-content">
         <p>暂无内容</p>
         <button v-if="detail?.canEdit && isDraft" @click="openEditor" class="btn-primary">
           开始编辑
@@ -417,6 +443,11 @@ import MainLayout from '../components/MainLayout.vue'
 import { renderMarkdown } from '../lib/markdown'
 import { useDialog } from '../composables/useDialog'
 import { MdEditor } from 'md-editor-v3'
+import { governanceApi, type Scan } from '../api/governance'
+import RuleItemsEditor from '../components/RuleItemsEditor.vue'
+import AssetDiffDrawer from '../components/AssetDiffDrawer.vue'
+import SecurityFindings from '../components/SecurityFindings.vue'
+import AssetFeedbackPanel from '../components/AssetFeedbackPanel.vue'
 import 'md-editor-v3/lib/style.css'
 
 const route = useRoute()
@@ -443,6 +474,16 @@ const uploading = ref(false)
 const uploadProgress = ref(0)
 
 const publishing = ref(false)
+const scanning = ref(false)
+const scanError = ref('')
+const scanResult = ref<Scan>()
+const diffDrawer = ref<InstanceType<typeof AssetDiffDrawer>>()
+const rulesOpen = ref(false)
+const ruleCount = ref(0)
+const toolInput = ref('')
+const sampleInput = ref('')
+const metadataMessage = ref('')
+const savingCompatibility = ref(false)
 
 const asset = computed(() => detail.value?.asset)
 const currentVersion = computed(() => detail.value?.currentVersion)
@@ -456,8 +497,42 @@ const hasDraft = computed(() => detail.value?.versions.some(version => version.s
 const hasContent = computed(() => {
   const hasBody = detail.value?.body && detail.value.body.trim().length > 0
   const hasFiles = detail.value?.files && detail.value.files.length > 0
-  return hasBody || hasFiles
+  return hasBody || hasFiles || (asset.value?.type === 'RULE' && ruleCount.value > 0)
 })
+
+watch(asset, value => {
+  toolInput.value = value?.compatibleTools?.join(', ') || ''
+  sampleInput.value = value?.usageExample || ''
+})
+watch(currentVersion, async value => {
+  scanResult.value = undefined
+  scanError.value = ''
+  if (value?.status !== 'PUBLISHED') return
+  try {
+    const report = await governanceApi.report(String(route.params.id), value.versionNo)
+    if (currentVersion.value?.id === value.id) scanResult.value = report
+  } catch (err) {
+    if (currentVersion.value?.id === value.id) scanError.value = err instanceof Error ? err.message : '无法读取安全报告'
+  }
+})
+async function previewScan() {
+  scanning.value = true
+  scanError.value = ''
+  try { scanResult.value = await governanceApi.scan(String(route.params.id)) }
+  catch (err) { scanError.value = err instanceof Error ? err.message : '安全扫描失败' }
+  finally { scanning.value = false }
+}
+async function saveCompatibility() {
+  if (!detail.value) return
+  savingCompatibility.value = true
+  try {
+    detail.value.asset = await assetApi.updateMeta(detail.value.asset.id, {
+      compatibleTools: toolInput.value.split(/[,，]/).map(tool => tool.trim()).filter(Boolean), usageExample: sampleInput.value
+    })
+    metadataMessage.value = '已保存'
+  } catch (err) { metadataMessage.value = err instanceof Error ? err.message : '保存失败' }
+  finally { savingCompatibility.value = false }
+}
 
 const renderedBody = computed(() => {
   if (!detail.value?.body) return ''
@@ -551,7 +626,8 @@ const publishAsset = async () => {
     await loadVersion()
     await alert({ message: '资产已发布', type: 'success' })
   } catch (err: any) {
-    await alert({ message: err.message || '发布失败', type: 'error' })
+    if (err.status === 422 && err.payload?.findings) scanResult.value = err.payload as Scan
+    else await alert({ message: err.message || '发布失败', type: 'error' })
   } finally {
     publishing.value = false
   }

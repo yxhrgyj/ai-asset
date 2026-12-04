@@ -47,6 +47,7 @@ const router = createRouter({
         { path: 'teams', name: 'admin-teams', component: Teams },
         { path: 'users', name: 'admin-users', component: Users, meta: { adminOnly: true } },
         { path: 'storage', name: 'admin-storage', component: () => import('../views/StorageSettings.vue'), meta: { adminOnly: true } },
+        { path: 'tokens', name: 'admin-tokens', component: () => import('../views/Tokens.vue') },
         { path: 'assets', name: 'admin-assets', component: Assets },
         { path: 'assets/:id', name: 'admin-asset-detail', component: () => import('../views/AssetDetail.vue') },
         { path: 'approvals', redirect: '/admin/assets' },

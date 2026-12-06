@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "company-ai-assets": {
+      "command": "ai-asset",
+      "args": ["mcp-stdio"],
+      "env": {
+        "AI_ASSET_URL": "${AI_ASSET_URL}",
+        "AI_ASSET_TOKEN": "${AI_ASSET_TOKEN}"
+      }
+    }
+  }
+}

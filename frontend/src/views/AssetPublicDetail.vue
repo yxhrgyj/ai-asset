@@ -21,6 +21,10 @@
           </div>
           <h1>{{ detail.summary.name }}</h1>
           <p>{{ detail.summary.summary || '这项资产没有附带摘要。' }}</p>
+          <div class="portal-cli-strip">
+            <code>$ ai-asset add {{ detail.summary.slug }}@v{{ detail.versionNo }} --target {{ exportTarget === 'flat' ? 'trae' : exportTarget }}</code>
+            <button type="button" @click="copyAdd">{{ copied ? '已复制 ✓' : '复制命令' }}</button>
+          </div>
         </div>
         <div class="portal-detail-actions">
           <label v-if="detail.versions.length > 1" class="portal-version-select">
@@ -29,12 +33,11 @@
               <option v-for="version in detail.versions" :key="version.id" :value="version.versionNo">v{{ version.versionNo }}</option>
             </select>
           </label>
-          <button type="button" class="portal-button portal-button-primary" @click="copyAdd">复制 TRAE 安装命令</button>
           <label class="portal-version-select">导出目标
             <select v-model="exportTarget"><option value="trae">TRAE</option><option value="claude">Claude Code</option>
               <option value="cursor">Cursor</option><option value="generic">通用</option><option value="flat">扁平 ZIP</option></select>
           </label>
-          <button type="button" class="portal-button portal-button-quiet" :disabled="downloading" @click="downloadAsset">
+          <button type="button" class="portal-button portal-button-primary" :disabled="downloading" @click="downloadAsset">
             {{ downloading ? '准备下载…' : '下载 ZIP' }}
           </button>
           <button v-if="detail.versions.length > 1" class="portal-button portal-button-quiet"

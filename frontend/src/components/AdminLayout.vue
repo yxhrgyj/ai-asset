@@ -104,11 +104,11 @@ async function handleLogout() {
 </script>
 
 <style scoped>
-.admin-layout { min-height: 100vh; background: var(--color-bg-2); --sidebar-width: 180px; --sidebar-bg: #086b50; --radius-12: 8px; --radius-16: 8px; --sp-32: 32px; --sp-48: 48px; }
+.admin-layout { min-height: 100vh; background: var(--color-bg-2); --sidebar-width: 180px; --sidebar-bg: linear-gradient(180deg, #022c22 0%, #064e3b 100%); --radius-12: 10px; --radius-16: 12px; --sp-32: 32px; --sp-48: 48px; }
 .admin-layout.is-collapsed { --sidebar-width: 64px; }
-.admin-topbar { position: fixed; top: 0; right: 0; left: 0; z-index: 30; background: var(--color-bg-1); }
-.admin-topbar-accent { height: 12px; background: var(--color-primary); }
-.admin-topbar-main { display: flex; align-items: center; height: 52px; padding: 0 24px; gap: 12px; border-bottom: 1px solid var(--color-border); }
+.admin-topbar { position: fixed; top: 0; right: 0; left: 0; z-index: 30; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px); }
+.admin-topbar-accent { height: 4px; background: linear-gradient(90deg, #059669 0%, #10b981 55%, #34d399 100%); }
+.admin-topbar-main { display: flex; align-items: center; height: 60px; padding: 0 24px; gap: 12px; border-bottom: 1px solid var(--color-border); }
 .admin-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--color-text-primary); font-weight: 600; font-size: 16px; min-width: 0; text-decoration: none; }
 .admin-logo > span { line-height: 20px; overflow-wrap: anywhere; }
 .admin-menu-toggle { display: grid; place-items: center; width: 32px; height: 32px; color: var(--color-text-primary); flex-shrink: 0; border: 0; border-radius: 4px; background: transparent; }

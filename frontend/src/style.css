@@ -1,41 +1,52 @@
 :root {
-  /* 主题色 - 地球绿 */
-  --color-primary: #1BAA7F;
-  --color-primary-light: #4DC5AC;
-  --color-primary-lighter: #8AE1BC;
-  --color-primary-dark: #0C937F;
-  --color-primary-darker: #074D3D;
-  --color-primary-hover: rgba(27, 170, 127, 0.9);
-  --color-primary-active: rgba(27, 170, 127, 0.8);
+  /* 主题色 - 数科院翡翠绿 */
+  --color-primary: #059669;
+  --color-primary-light: #34d399;
+  --color-primary-lighter: #a7f3d0;
+  --color-primary-dark: #047857;
+  --color-primary-darker: #064e3b;
+  --color-primary-hover: #047857;
+  --color-primary-active: #065f46;
 
   /* 功能色 */
-  --color-success: #1FB33C;
-  --color-success-light: #66B64A;
-  --color-success-bg: #E0F9E6;
+  --color-success: #10b981;
+  --color-success-light: #34d399;
+  --color-success-bg: #ecfdf5;
 
-  --color-warning: #FFB33C;
-  --color-warning-light: #FFD057;
-  --color-warning-bg: #FFF4E0;
+  --color-warning: #f59e0b;
+  --color-warning-light: #fbbf24;
+  --color-warning-bg: #fffbeb;
 
-  --color-error: #F53F3F;
-  --color-error-light: #F76560;
-  --color-error-bg: #FFECEC;
+  --color-error: #dc2626;
+  --color-error-light: #f87171;
+  --color-error-bg: #fef2f2;
 
   /* 中性色 - 文字 */
-  --color-text-primary: #1D2129;
-  --color-text-secondary: #4E5969;
-  --color-text-tertiary: #86909C;
-  --color-text-disabled: #C9CDD4;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-tertiary: #64748b;
+  --color-text-disabled: #94a3b8;
 
   /* 中性色 - 背景 */
-  --color-bg-1: #FFFFFF;
-  --color-bg-2: #F7F8FA;
-  --color-bg-3: #F2F3F5;
-  --color-bg-4: #E5E6EB;
+  --color-bg-1: #ffffff;
+  --color-bg-2: #f8fafc;
+  --color-bg-3: #f1f5f9;
+  --color-bg-4: #e2e8f0;
 
   /* 边框 */
-  --color-border: #E5E6EB;
-  --color-border-light: #F2F3F5;
+  --color-border: #e2e8f0;
+  --color-border-light: #f1f5f9;
+
+  /* 终端与代码 */
+  --terminal-bg: #0b1220;
+  --terminal-header: #111b2e;
+  --terminal-border: #1e293b;
+  --terminal-text: #e2e8f0;
+  --terminal-accent: #34d399;
+
+  /* 字体 */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* 地球线路颜色（状态标签） */
   --color-line-1: #FFB020;
@@ -66,24 +77,23 @@
   --sp-24: 24px;
 
   /* 圆角 */
-  --radius-4: 4px;
-  --radius-8: 8px;
+  --radius-4: 6px;
+  --radius-8: 10px;
   --radius-12: 12px;
   --radius-16: 16px;
   --radius-20: 20px;
   --radius-full: 999px;
 
   /* 阴影 */
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.08);
-  --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
+  --shadow-hover: 0 10px 24px -8px rgba(6, 78, 59, 0.14), 0 2px 6px rgba(15, 23, 42, 0.04);
 
   /* 布局 */
   --sidebar-width: 180px;
   --sidebar-width-collapsed: 64px;
   --topbar-height: 64px;
 
-  /* 字体 */
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -103,6 +113,10 @@ body {
   font-size: 14px;
 }
 
+code, pre, kbd {
+  font-family: var(--font-mono);
+}
+
 #app {
   min-height: 100vh;
 }
@@ -113,7 +127,7 @@ button {
   cursor: pointer;
   border: none;
   outline: none;
-  transition: all 0.2s;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
 .btn {
@@ -121,37 +135,62 @@ button {
   align-items: center;
   justify-content: center;
   gap: var(--sp-8);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   border-radius: var(--radius-8);
-  transition: all 0.2s;
+  transition: all 0.16s ease;
 }
 
 .btn-primary {
-  background: var(--color-primary);
-  color: #FFFFFF;
-  padding: var(--sp-12) var(--sp-24);
-  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  padding: 0 18px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(6, 78, 59, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-.btn-primary:hover {
-  background: var(--color-primary-hover);
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #047857 0%, #065f46 100%);
+  box-shadow: 0 4px 12px -2px rgba(6, 78, 59, 0.3);
 }
 
-.btn-primary:active {
-  background: var(--color-primary-active);
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px);
 }
 
 .btn-secondary {
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffffff;
   color: var(--color-text-primary);
   border: 1px solid var(--color-border);
-  padding: var(--sp-12) var(--sp-24);
-  height: 40px;
+  padding: 0 16px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.02);
 }
 
-.btn-secondary:hover {
-  background: var(--color-bg-2);
+.btn-secondary:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #064e3b;
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
 }
 
 .btn-danger {

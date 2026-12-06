@@ -2,14 +2,17 @@
   <div class="portal-page portal-home-page">
     <section class="portal-search-band">
       <div class="portal-container portal-hero">
-        <img class="portal-hero-art" src="/brand/portal-documents.png" alt="" width="560" height="430" />
         <div class="portal-hero-copy">
-          <h1><span>让好的方法，</span><span>随时可被复用</span></h1>
-          <p class="portal-hero-lede">把经过验证的规则、技能与文档，沉淀成团队每个人都能取用的工作基础。</p>
+          <div class="portal-hero-badge">
+            <span class="portal-hero-badge-dot" aria-hidden="true"></span>
+            <span>TRAE · MCP · SDD 驾驭工程底座</span>
+          </div>
+          <h1><span>让好的方法，</span><span class="portal-hero-highlight">随时可被复用</span></h1>
+          <p class="portal-hero-lede">把经过验证的编码规则、AI 技能、MCP 配置与规范文档，沉淀为团队可一键同步到 TRAE 工作区的工程资产。</p>
           <form class="portal-home-search" role="search" @submit.prevent="searchAssets">
-            <Search :size="21" aria-hidden="true" />
+            <Search :size="19" aria-hidden="true" />
             <label class="sr-only" for="portal-home-query">搜索资产</label>
-            <input id="portal-home-query" v-model="search" type="search" placeholder="搜索规则、技能、文档" />
+            <input id="portal-home-query" v-model="search" type="search" placeholder="搜索编码规则、技能包、MCP 配置、文档..." />
             <button type="submit">搜索</button>
           </form>
           <div class="portal-category-filter" role="group" aria-label="资产分类">
@@ -19,6 +22,24 @@
             </button>
           </div>
         </div>
+        <aside class="portal-hero-terminal" aria-label="TRAE 工作区同步示例">
+          <div class="portal-hero-terminal-head">
+            <span class="trae-terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="trae-terminal-title">trae-workspace · ai-asset cli</span>
+          </div>
+          <div class="portal-hero-terminal-body">
+            <div><span class="portal-term-prompt">$</span><span class="portal-term-cmd">ai-asset sync --project demo --target trae</span></div>
+            <div class="portal-term-divider"></div>
+            <div><span class="portal-term-ok">✓</span>.trae/rules/project_rules.md<span class="portal-term-muted">三层合并</span></div>
+            <div><span class="portal-term-ok">✓</span>.trae/skills/sdd-spec-writer/<span class="portal-term-muted">已验签</span></div>
+            <div><span class="portal-term-ok">✓</span>.trae/mcp.json<span class="portal-term-muted">MCP 直连</span></div>
+            <div><span class="portal-term-ok">✓</span>ai-assets.lock.json<span class="portal-term-muted">SHA-256 锁定</span></div>
+          </div>
+          <div class="portal-hero-terminal-foot">
+            <span>支持 TRAE / Claude Code / Cursor</span>
+            <RouterLink to="/help">3 分钟接入指南 →</RouterLink>
+          </div>
+        </aside>
       </div>
     </section>
 
